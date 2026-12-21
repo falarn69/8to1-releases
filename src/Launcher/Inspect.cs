@@ -40,6 +40,62 @@ public partial class MainWindow
             throw new Exception("Timeout");
         }
         try{
+            if(Environment.GetCommandLineArgs().Contains("--fox100")){
+                cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true};
+                Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Снежная");Click("Готово");
+                var f=cfg.Fox;
+                if(f.Earn(1799)||!f.Earn(1)||f.Gifts!=1)throw new Exception("timer");
+                f.Earn(10800);Go(0);Click("Подарок");await Shot("gifts");
+                for(int i=7;i>0;i--)Click("Открыть подарок   "+i);
+                if(f.Finds.Any(x=>x!=1))throw new Exception("collection");
+                Click("Облик");Click("Корона");Click("Домик");await Shot("room");Click("Готово");
+                if(JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Fox.Hat!=3)throw new Exception("save");
+                Go(4);Click("О 8to1");Click("Проверить обновления");await Until(()=>Locate("Проверить обновления")?.IsEnabled==true);await Shot("update");Log(Elements<TextBlock>(popup!).FirstOrDefault(t=>t.Text.Contains("Обновлений"))?.Text??"check update screenshot");Log("PASS fox");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--friends98")){
+                var token=Guid.NewGuid().ToString("N");var temp=Path.Combine(output,token);
+                var account="qa"+token[..10];var password=Guid.NewGuid().ToString("N")+"!Aa7";
+                cfg=new Pref{Folder=temp,Nickname="FoxOne",Lite=true};
+                social?.Dispose();social=new Social(Social.Production,temp);
+                var first=social;
+                await first.Guest();var priorUser=first.Me;Log(priorUser.ToString());
+                using var second=new Social(Social.Production,Path.Combine(temp,"second"));
+                await second.Guest();Log(second.Me.ToString());
+                var shortId=(await first.Read<Social.Player>("players")).Single().friend_code;
+                await second.Change("rpc/invite_code",new{code=shortId.ToLowerInvariant().Insert(5,"-")});
+                Go(0);Click("Друзья");await Shot("friends98");
+                void FillAccount(){
+                    Elements<TextBox>(Page).Single().Text=account;
+                    foreach(var pw in Elements<PasswordBox>(Page))pw.Password=password;
+                }
+                FillAccount();await Shot("mask98");Click("Создать аккаунт");await Until(()=>!socialBusy);
+                if(!first.Registered){Log(Elements<TextBlock>(Page).Last().Text);throw new Exception("registration");}
+                if(first.Me!=priorUser||first.Login!=account)throw new Exception("lost identity");
+                await Until(()=>Locate("Принять")!=null&&!socialBusy);Click("Принять");await Until(()=>Locate("Отправить")!=null&&!socialBusy);
+                Click("Мой код");await Shot("code98");Click("Закрыть");Log("registration, migration PASS");
+                Go(0);Click("Изменить ник");Elements<TextBox>(popup!).Single().Text="FoxTwo";Click("Сохранить");
+                Click("Изменить ник");await Shot("names98");Click("Выбрать");
+                if(cfg.Nickname!="FoxOne"||!cfg.SavedNicks.Contains("FoxTwo"))throw new Exception("nicks");
+                Go(13);await Until(()=>Locate("Отправить")!=null&&!socialBusy);
+                var visible=(await second.Read<Social.Player>("players")).Single(x=>x.id==priorUser);
+                if(visible.login!=account||visible.nick!=account)throw new Exception("nickname leaked");
+                Log("nick switch PASS");
+                Click("Профиль");Click("Выйти");await Until(()=>Locate("Войти")!=null&&!socialBusy);await Shot("login98");
+                FillAccount();Elements<PasswordBox>(Page).Single().Password=password+"x";Click("Войти");
+                await Until(()=>!socialBusy);
+                if(first.Registered||!Elements<TextBlock>(Page).Any(x=>x.Text.Contains("Неверный логин")))throw new Exception("wrong password");
+                Log("reject incorrect password PASS");
+                FillAccount();Click("Войти");await Until(()=>Locate("Отправить")!=null&&!socialBusy);
+                using(var again=new Social(Social.Production,temp)){
+                    if(again.Me!=priorUser||again.Login!=account)throw new Exception("reopen");
+                }
+                var pair=(await first.Read<Social.Bond>("bonds")).Single();
+                if(!pair.accepted)throw new Exception("friends");
+                await first.Change("bonds?id=eq."+pair.id,null,System.Net.Http.HttpMethod.Delete);
+                await first.SignOut();
+                Log("PASS login");
+                return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--boost96")){
                 var root=Path.Combine(output,"boost-"+Guid.NewGuid().ToString("N"));
                 cfg=new Pref{Folder=root,Nickname="QA_96",Lite=true};

@@ -7,7 +7,7 @@ public partial class MainWindow
 {
     void LocalProfile(bool first = false, bool quick = false)
     {
-        var d = Dialog(first ? "Добро пожаловать в 8to1" : quick ? "Изменить ник" : "Локальный профиль", 824);
+        var d = Dialog(first ? "Добро пожаловать в 8to1" : quick ? "Игровые ники" : "Локальный профиль", 824);
         firstMode = first;
         if(first)
         {
@@ -18,7 +18,7 @@ public partial class MainWindow
             banner.Background=surface;
             d.Children.Add(banner);
         }
-        else d.Children.Add(Explain("Ник хранится на этом компьютере и используется при запуске игры."));
+        else d.Children.Add(Explain("Ники сохраняются на компьютере. Аккаунт друзей остаётся прежним."));
         var name = Field(cfg.Nickname, "Никнейм");
         name.MaxLength = 16;
         name.Tag="Например, Fox_81";
@@ -67,10 +67,36 @@ public partial class MainWindow
             }
             var old = (cfg.Nickname, cfg.Theme, cfg.Lite);
             (cfg.Nickname, cfg.Theme, cfg.Lite) = (nick, theme, lite);
-            if (!TrySave()) { (cfg.Nickname, cfg.Theme, cfg.Lite) = old; return; }
+            var saved=cfg.SavedNicks;
+            cfg.SavedNicks=new[]{nick,old.Nickname}.Concat(saved).Where(n=>!string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (!TrySave()) { cfg.SavedNicks=saved;(cfg.Nickname, cfg.Theme, cfg.Lite) = old; return; }
             Go(first ? 0 : current);
             if(first)Notify("Профиль готов","Открой «Мои сборки», чтобы выбрать игру и добавить моды.");
 
+        }
+        if(quick){
+            d.Children.Add(Gap(Text("Сохранённые ники",16,muted),0,8,0,6));
+            var list=List(d,186);
+            void Fill(){
+                list.Children.Clear();
+                foreach(var n in new[]{cfg.Nickname}.Concat(cfg.SavedNicks).Where(n=>!string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase)){
+                    bool active=n==cfg.Nickname;
+                    var label=Text(n);label.Width=390;
+                    var row=Line(label);
+                    if(active)row.Children.Add(Text("Выбран",16,accent));
+                    else{
+                        row.Children.Add(ActionButton("Выбрать",()=>{name.Text=n;Apply();}));
+                        row.Children.Add(Gap(ActionButton("Убрать",()=>{
+                            var old=cfg.SavedNicks;
+                            cfg.SavedNicks=old.Where(x=>!StringComparer.OrdinalIgnoreCase.Equals(n,x)).ToList();
+                            if(!TrySave())cfg.SavedNicks=old;
+                            Fill();
+                        }),8));
+                    }
+                    row.Height=52;list.Children.Add(row);
+                }
+            }
+            Fill();
         }
         var actions = Line(ActionButton(first ? "Продолжить" : "Сохранить", Apply, true));
         if(first)actions.Children.Add(Gap(Text("Дальше можно создать сборку или выбрать версию игры.",14,muted),16));
@@ -84,7 +110,7 @@ public partial class MainWindow
     {
         var nick = Type(cfg.Nickname, 16, System.Windows.Media.Brushes.White);
         nick.Width = 232;
-        var b = ButtonFor(Line(SkinFace(), Gap(nick, 10), Text("Изменить", 16, C("C2CFDF"))),
+        var b = ButtonFor(Line(SkinFace(), Gap(nick, 10), Text("Сменить", 16, C("C2CFDF"))),
             () => LocalProfile(quick: true), "Изменить ник", C("CC23334A"));
         b.Height = 42;
         b.Padding = new Thickness(8, 0, 8, 0);

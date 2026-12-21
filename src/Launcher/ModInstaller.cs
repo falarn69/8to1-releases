@@ -22,7 +22,7 @@ internal static class ModInstaller
     })
     {
         Timeout = TimeSpan.FromSeconds(45),
-        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.9.6 (Modrinth installer)" } }
+        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.0 (Modrinth installer)" } }
     };
 
     // folder is an instance root except for datapacks, where it must be a

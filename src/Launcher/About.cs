@@ -9,7 +9,7 @@ public partial class MainWindow
     void About8to1()
     {
         var asm=typeof(MainWindow).Assembly;
-        var repo=asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="ReleaseRepository")?.Value;
+        var repo=asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="ReleaseRepository")?.Value??"falarn69/8to1-releases";
         var version=asm.GetName().Version!;
         var body=Dialog("8to1   /   "+version.ToString(3),720);
         body.Children.Add(Explain("Лаунчер Minecraft Java Edition для Windows. Независимый проект. В комплект не входят файлы игры."));
@@ -23,18 +23,29 @@ public partial class MainWindow
         var status=Explain("Обновления с github.com/"+repo);
         body.Children.Add(Gap(status,0,15));
         var links=Line();
-        links.Children.Add(ActionButton("Проверить обновления",async ()=>{
-            status.Text="Проверяем последний выпуск…";
-            try
-            {
-                using var json=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/"+repo+"/releases/latest"));
-                var tag=json.RootElement.GetProperty("tag_name").ToString().TrimStart('v');
-                status.Text=Version.TryParse(tag,out var next)&&next.Build>=0
-                    ?next>version?"Доступна версия "+next+". Открой выпуски и скачай MSI.":"Обновлений нет."
-                    :"Не удалось определить номер версии.";
-            }
-            catch(Exception){status.Text="Не удалось проверить версии. Открой страницу выпусков.";}
-        },true));
+        var check=ActionButton("Проверить обновления",()=>{},true);
+        string? download=null;
+        check.Click+=async (_,_)=>{
+            if(download!=null){Open(download);return;}
+            check.IsEnabled=false;
+            try{
+                status.Text="Проверяем выпуски…";
+                using var json=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/"+repo+"/releases?per_page=20"));
+                var best=new Version(version.ToString(3));
+                foreach(var item in json.RootElement.EnumerateArray()){
+                    var tag=item.GetProperty("tag_name").GetString();
+                    if(item.GetProperty("draft").GetBoolean()||tag==null||!Regex.IsMatch(tag,@"^v[0-9]+\.[0-9]+\.[0-9]+$")||!Version.TryParse(tag[1..],out var next)||next<=best)continue;
+                    var name="8to1-Setup-"+next+"-x64.msi";
+                    if(!item.GetProperty("assets").EnumerateArray().Any(a=>a.GetProperty("name").GetString()==name))continue;
+                    download="https://github.com/"+repo+"/releases/download/"+tag+"/"+name;
+                    best=next;
+                }
+                status.Text=download==null?"Обновлений нет.":"Доступна "+best+". Скачай MSI, закрой 8to1 и открой файл.";
+                if(download!=null)check.Content=Text("Скачать "+best,16,onAccent);
+            }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
+            finally{check.IsEnabled=true;}
+        };
+        links.Children.Add(check);
         links.Children.Add(Gap(ActionButton("Выпуски",()=>Open("https://github.com/"+repo+"/releases")),8));
         links.Children.Add(Gap(ActionButton("Помощь",()=>Open("https://github.com/"+repo+"/issues")),8));
         body.Children.Add(Gap(links,0,15));

@@ -26,6 +26,7 @@ public record Pack(string Name, string Version, string Folder, string Args, bool
 }
 public class Pref
 {
+    public FoxSave Fox {get;set;}=new();
     public List<SkinEntry> Wardrobe { get; set; } = [];
     public HashSet<string> SkinStars { get; set; } = [];
     public byte[]? Skin { get; set; }
@@ -36,6 +37,8 @@ public class Pref
     public Dictionary<string,Dictionary<string,string>> PlannedMods {get;set;}=new();
     public List<DownloadRecord> Resume { get; set; } = new();
     public string Nickname { get; set; } = "";
+    public List<string> SavedNicks {get;set;} = [];
+    public bool FriendsUsed {get;set;}
     public string Season { get; set; } = "Авто";
     public Dictionary<string, List<string>> Projects { get; set; } = new();
     public bool Compact { get; set; }
@@ -43,6 +46,8 @@ public class Pref
     public string Weather { get; set; } = "Ясно";
     public Dictionary<string, JsonElement> Stars { get; set; } = new();
     public Dictionary<string, PlayStats> History { get; set; } = new();
+    public bool SocialEnabled {get;set;}
+    public bool ShareActivity {get;set;}
     public int Theme { get; set; } = 4;
     public bool Lite
     {
@@ -204,7 +209,12 @@ public partial class MainWindow : Window
         cfg.Covers ??= new();
         cfg.Icons ??= new();
         cfg.Resume ??= new();
+        cfg.SavedNicks??=[];
+        cfg.Fox??=new();
+        PreviewMouseMove+=(_,_)=>foxActive=Environment.TickCount64;
+        PreviewKeyDown+=(_,_)=>foxActive=Environment.TickCount64;
         PrepareProfiles();
+        InitSocial();
         RestoreSkin();
         InstallCursor();
         var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
@@ -218,7 +228,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { waitingClose = true; clock.Stop(); TrackTime(); };
 
         auth = new AccountService(cfg.ClientId);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.9.6");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.10.0");
         Palette();
         Closed += (_, _) => { operation?.Cancel(); Quiet(); http.Dispose(); };
         PreviewKeyDown += HistoryKeys;
@@ -316,6 +326,7 @@ public partial class MainWindow : Window
             case 0:
                 Home();
                 break;
+            case 13: Friends();break;
             case 11: PackIntro();break;
             case 12:
             case 1:

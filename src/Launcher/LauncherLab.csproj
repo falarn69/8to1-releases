@@ -8,7 +8,7 @@
     <AssemblyName>8to1</AssemblyName>
     <RootNamespace>LauncherLab</RootNamespace>
     <ApplicationIcon>Assets/portal.ico</ApplicationIcon>
-    <Version>0.9.6</Version>
+    <Version>0.10.0</Version>
     <Product>8to1 Launcher</Product>
   </PropertyGroup>
   <ItemGroup>

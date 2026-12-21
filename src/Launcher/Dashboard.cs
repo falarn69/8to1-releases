@@ -27,7 +27,7 @@ public partial class MainWindow
         AnimateScene();
         WeatherLayer();
         bool small = cfg.Compact;
-        int width = small ? 88 : 238, left = width + 36;
+        int width = small ? 88 : 252, left = width + 36;
         var shade = new LinearGradientBrush(Cast("CB091122"), Cast("00091122"), 0);
         static Color Cast(string hex) => ((SolidColorBrush)C(hex)).Color;
         Page.Children.Add(new Border { Background = shade, Width = width + 420, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false });
@@ -46,7 +46,7 @@ public partial class MainWindow
             if (!small) content.Children.Add(Gap(Text(name, 16, color), 8));
             var b = ButtonFor(content, click, name, selected ? accent : Brushes.Transparent);
             b.Style = (Style)FindResource("RailKey");
-            b.Height = 52;
+            b.Height = 47;
             b.HorizontalContentAlignment = small ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             b.Padding = new Thickness(small ? 0 : 8, 0, 0, 0);
             b.ToolTip = name;
@@ -58,6 +58,7 @@ public partial class MainWindow
         Row("Версии игры", "grass", () => Go(1));
         Row("Моды и шейдеры", "crystal", () => Go(2));
         Rule();
+        Row("Друзья", "heart", () => Go(13));
         Row("Избранное", "star", () => Go(6));
         Row("Загрузки", "get", () => Go(5));
         Row("Статистика", "stats", () => Go(7));
@@ -183,41 +184,6 @@ public partial class MainWindow
                 loop.KeyFrames.Add(new DiscreteObjectKeyFrame(Camp.Fire(f), KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(120 * f))));
             fire.BeginAnimation(Image.SourceProperty, loop);
         }
-        var fox = Sharp(Camp.Fox(false), 120);
-        var pet = new Button
-        {
-            Content = fox,
-            Height = 120,
-            Width = 120,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Style = (Style)FindResource("Pet"),
-            ToolTip = "Погладить лису"
-        };
-        AutomationProperties.SetName(pet, "Погладить лису");
-        pet.HorizontalAlignment = HorizontalAlignment.Left;
-        pet.VerticalAlignment = VerticalAlignment.Top;
-        Page.Children.Add(Gap(pet, 293 * 3, 146 * 3));
-        var heart = Mark("heart", C("FF6859"));
-        heart.Opacity = 0;
-        Canvas.SetLeft(heart, 917);
-        Canvas.SetTop(heart, 460);
-        sky.Children.Add(heart);
-        pet.Click += async (_, _) =>
-        {
-            if (!pet.IsEnabled)
-                return;
-            Sound(true);
-            pet.IsEnabled = false;
-            fox.Source = Camp.Fox(true);
-            heart.Opacity = 1;
-            if (AnimateWorld)
-                heart.BeginAnimation(Canvas.TopProperty, new DoubleAnimation(459, 425, TimeSpan.FromMilliseconds(850)));
-            await Task.Delay(900);
-            heart.Opacity = 0;
-            fox.Source = Camp.Fox(false);
-            pet.IsEnabled = true;
-        };
+        PlaceFox(sky);
     }
 }
-
-

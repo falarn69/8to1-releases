@@ -30,11 +30,16 @@ internal static class Camp
         return p.Image();
     }
 
-    internal static BitmapSource Fox(bool awake)
+    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false)
     {
         var p = new Pixels(40, 40);
         void B(int x, int y, int w, int h, uint c) => p.Rect(x, y, w, h, c);
-        const uint ink = 0x291e31, baseCoat = 0xd45520, orange = 0xf47d27, cream = 0xffe6ad, light = 0xffac43;
+        const uint ink=0x291e31;
+        (uint baseCoat,uint orange,uint cream,uint light)=coat switch{
+            1=>(0x899fbeu,0xe0f3ffu,0xffffffu,0xf5ffffu),
+            2=>(0x38334eu,0x514b68u,0xd6c6bdu,0x77718fu),
+            3=>(0xcf791cu,0xffbf22u,0xfff5b2u,0xffe96du),
+            _=>(0xd45520u,0xf47d27u,0xffe6adu,0xffac43u)};
         B(2, 29, 33, 2, 0x221f34);
         B(5, 31, 24, 1, 0x221f34);
         B(12, 18, 17, 11, ink);
@@ -42,15 +47,15 @@ internal static class Camp
         B(14, 19, 14, 8, baseCoat);
         B(16, 17, 10, 6, orange);
         B(15, 18, 10, 2, light);
-        B(22, 25, 7, 4, 0x9a3726);
+        B(22, 25, 7, 4, baseCoat);
         for (int i = 0; i < 12; i++)
         {
-            int y = 24 - (i > 5 ? (i - 5) : 0);
+            int y = 24 + wag*i/10 - (i > 5 ? (i - 5) : 0);
             B(24 + i, y, 1, 6, ink);
             B(24 + i, y + 1, 1, 4, i > 7 ? cream : orange);
         }
-        B(35, 16, 2, 6, ink);
-        B(35, 17, 1, 4, cream);
+        B(35, 16+wag, 2, 6, ink);
+        B(35, 17+wag, 1, 4, cream);
         B(29, 25, 3, 2, baseCoat);
         B(9, 24, 9, 5, cream);
         B(8, 28, 5, 2, ink);
@@ -74,15 +79,18 @@ internal static class Camp
         foreach (int x in new[] { 6, 13 })
         {
             H(x, 8, 3, 1, ink);
-            if (awake)
+            if (awake&&!blink)
             {
-                H(x, 7, 2, 2, ink);
-                H(x, 7, 1, 1, 0xffffff);
+                H(x+(look>0?1:0), 7, 2, 2, ink);
+                H(x+(look>0?2:look==0?1:0), 7, 1, 1, 0xffffff);
             }
         }
         H(8, 9, 5, 2, cream);
         H(9, 9, 3, 2, ink);
         H(10, 11, 1, 1, ink);
+        if(hat==1){H(4,2,15,3,0x993449);H(6,-1,11,4,0xe44f45);H(8,-3,7,3,0xff7751);H(10,-5,3,3,cream);H(4,4,15,1,cream);}
+        if(hat==2){H(17,12,6,2,0x258594);H(19,14,3,3,0x4bdacf);H(20,15,5,2,0x258594);H(18,12,4,1,0x82f0e2);}
+        if(hat==3){H(6,1,11,3,0xffad28);foreach(var x in new[]{6,10,14})H(x,-1,3,3,0xffdf53);H(10,1,3,2,0x3bc3cc);}
         return p.Image();
     }
 }

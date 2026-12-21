@@ -29,6 +29,7 @@ public partial class MainWindow
         session.Runs++;
         session.ExitCode = null;
         counted = 0;
+        foxHappy=Environment.TickCount64+4500;
         watch.Restart();
         Save();
     }
@@ -36,6 +37,7 @@ public partial class MainWindow
     {
         if (session == null) return;
         long elapsed = watch.ElapsedMilliseconds / 1000;
+        if(cfg.Fox.Earn(elapsed-counted))Notify("Лиса принесла подарок","Открой домик на главной.");
         session.Seconds += elapsed - counted;
         counted = elapsed;
         if (completed) { session.ExitCode = code; watch.Stop(); session = null; }
