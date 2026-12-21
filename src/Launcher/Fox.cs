@@ -91,6 +91,7 @@ public partial class MainWindow
         var scene=Sharp(p.Image(),448);scene.Height=304;return scene;
     }
     void FoxHouse(){
+        TrackTime();
         var f=cfg.Fox;
         var d=Dialog("Домик лисы",1000);
         var left=new StackPanel{Width=448};var right=new StackPanel{Width=466};
@@ -105,6 +106,8 @@ public partial class MainWindow
         string[] tabs=["Облик","Домик","Находки"];
         int mode=f.Gifts>0?2:0;
         string note="";
+        var foot=Text("",16,muted);foot.Width=790;
+        int previous=f.Gifts;
         void Draw(){
             scene.Children.Clear();scene.Children.Add(Den(f));
             var pet=Sharp(Camp.Fox(true,f.Coat,f.Hat),160);
@@ -137,13 +140,23 @@ public partial class MainWindow
                     right.Children.Add(Gap(Line(t,rarity,Text("× "+f.Finds[i])),0,6));
                 }
                 if(f.Gifts>0)right.Children.Add(Gap(ActionButton("Открыть подарок   "+f.Gifts,()=>{
-                    note="Получено   "+things[f.Open()];Save();Sound(true);Draw();
+                    note="Получено   "+things[f.Open()];Save();Sound(true);Draw();Clock();
                 },true),0,10));
                 right.Children.Add(Gap(Explain(note==""?"До полной коллекции подарки не повторяются.":note,accent),0,8));
             }
         }
         Draw();
-        var foot=Text("До подарка   "+(1800-f.Time+59)/60+" мин в игре",16,muted);foot.Width=790;
+        void Clock(){
+            long elapsed=session==null?0:Math.Max(0,watch.ElapsedMilliseconds/1000-counted);
+            if(f.Time+elapsed>=1800){TrackTime();elapsed=0;}
+            var remaining=TimeSpan.FromSeconds(Math.Max(0,1800-f.Time-elapsed));
+            foot.Text=$"До подарка   {remaining.Minutes:00}:{remaining.Seconds:00} в игре     /     Подарков   {f.Gifts}";
+            if(previous!=f.Gifts){if(previous<f.Gifts){mode=2;note="Новый подарок!";Draw();}previous=f.Gifts;}
+        }
+        Clock();
+        var ticker=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+        ticker.Tick+=(_,_)=>Clock();
+        d.Loaded+=(_,_)=>ticker.Start();d.Unloaded+=(_,_)=>ticker.Stop();
         d.Children.Add(Gap(Line(foot,ActionButton("Готово",()=>Go(0),true)),0,18));
     }
 }

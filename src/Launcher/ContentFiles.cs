@@ -21,7 +21,7 @@ internal static class ContentFiles
     internal static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(60),
-        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.0" } }
+        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.1" } }
     };
     internal static bool Allowed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" &&
         u.Host == "cdn.modrinth.com" && u.IsDefaultPort && u.UserInfo.Length == 0 &&

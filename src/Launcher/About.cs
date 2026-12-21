@@ -6,14 +6,16 @@ namespace LauncherLab;
 
 public partial class MainWindow
 {
-    void About8to1()
+    void About8to1(bool updates=false)
     {
         var asm=typeof(MainWindow).Assembly;
         var repo=asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="ReleaseRepository")?.Value??"falarn69/8to1-releases";
         var version=asm.GetName().Version!;
-        var body=Dialog("8to1   /   "+version.ToString(3),720);
+        var body=Dialog((updates?"Обновления   /   ":"8to1   /   ")+version.ToString(3),760);
+        if(!updates){
         body.Children.Add(Explain("Лаунчер Minecraft Java Edition для Windows. Независимый проект. В комплект не входят файлы игры."));
         body.Children.Add(Gap(Explain("При ошибке открой сборку → Управление → Диагностика → Отчёт. В файле нет ника, путей и переписки."),0,16));
+        }
         if(repo==null||!Regex.IsMatch(repo,@"\A[A-Za-z0-9-]+/[A-Za-z0-9][A-Za-z0-9_.-]*\z"))
         {
             body.Children.Add(Gap(Explain("Канал обновлений не подключён. Для обновления закрой 8to1 и запусти новый MSI от автора. Миры хранятся отдельно."),0,16));
@@ -40,7 +42,7 @@ public partial class MainWindow
                     download="https://github.com/"+repo+"/releases/download/"+tag+"/"+name;
                     best=next;
                 }
-                status.Text=download==null?"Обновлений нет.":"Доступна "+best+". Скачай MSI, закрой 8to1 и открой файл.";
+                status.Text=download==null?"Обновлений нет.":"Доступна версия "+best+". Скачай MSI через браузер, закрой игру и 8to1 и открой файл. Удалять прежнюю версию не нужно.";
                 if(download!=null)check.Content=Text("Скачать "+best,16,onAccent);
             }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
             finally{check.IsEnabled=true;}
@@ -49,5 +51,6 @@ public partial class MainWindow
         links.Children.Add(Gap(ActionButton("Выпуски",()=>Open("https://github.com/"+repo+"/releases")),8));
         links.Children.Add(Gap(ActionButton("Помощь",()=>Open("https://github.com/"+repo+"/issues")),8));
         body.Children.Add(Gap(links,0,15));
+        if(updates)check.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
     }
 }

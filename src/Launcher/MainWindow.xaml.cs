@@ -32,7 +32,8 @@ public partial class MainWindow
     void Settings()
     {
         var controls = Line(Gap(ActionButton("Профиль", () => LocalProfile()),0,0,10),ActionButton("Пейзаж", WorldOptions));
-        controls.Children.Add(Gap(ActionButton("О 8to1",About8to1),8));
+        controls.Children.Add(Gap(ActionButton("Обновления",()=>About8to1(true)),8));
+        controls.Children.Add(Gap(ActionButton("О 8to1",()=>About8to1()),8));
         var s = Screen("Настройки", controls);
         var styles = new StackPanel();
         s.Children.Add(Box(styles));

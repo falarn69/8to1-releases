@@ -50,7 +50,11 @@ public partial class MainWindow
                 if(f.Finds.Any(x=>x!=1))throw new Exception("collection");
                 Click("Облик");Click("Корона");Click("Домик");await Shot("room");Click("Готово");
                 if(JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Fox.Hat!=3)throw new Exception("save");
-                Go(4);Click("О 8to1");Click("Проверить обновления");await Until(()=>Locate("Проверить обновления")?.IsEnabled==true);await Shot("update");Log(Elements<TextBlock>(popup!).FirstOrDefault(t=>t.Text.Contains("Обновлений"))?.Text??"check update screenshot");Log("PASS fox");return;
+                Go(4);await Shot("settings101");Click("Обновления");await Until(()=>Locate("Проверить обновления")?.IsEnabled==true);await Shot("update");Log(Elements<TextBlock>(popup!).FirstOrDefault(t=>t.Text.Contains("Обновлений"))?.Text??"check update screenshot");Dismiss();Go(0);f.Time=1799;session=new();counted=0;watch.Restart();Click("Домик");
+                await Until(()=>Locate("Открыть подарок   1")!=null,6);
+                await Shot("timer");Click("Открыть подарок   1");Click("Готово");TrackTime(true,0);
+                if(f.Gifts!=0||f.Finds.Sum()!=8)throw new Exception("reward");
+                Log("PASS fox");return;
             }
             if(Environment.GetCommandLineArgs().Contains("--friends98")){
                 var token=Guid.NewGuid().ToString("N");var temp=Path.Combine(output,token);

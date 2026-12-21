@@ -330,7 +330,7 @@ public sealed class AccountService
     {
         using var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, url) { Content = body };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.UserAgent.ParseAdd("8to1-Launcher/0.10.0");
+        request.Headers.UserAgent.ParseAdd("8to1-Launcher/0.10.1");
         if (url is Xbox or Xsts)
             request.Headers.Add("x-xbl-contract-version", "1");
         if (bearer != null)
