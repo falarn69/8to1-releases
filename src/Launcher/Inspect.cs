@@ -1,0 +1,599 @@
+#if INSPECT
+using System.IO;
+using System.IO.Compression;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Automation;
+using System.Text.Json;
+namespace LauncherLab;
+public partial class MainWindow
+{
+    async Task Examine(){
+        var output=AppContext.BaseDirectory;
+        string log=System.IO.Path.Combine(output,"qa.log");
+        File.WriteAllText(log,"Start\n");
+        void Log(string text)=>File.AppendAllText(log,text+"\n");
+        async Task Shot(string name){
+            await Task.Delay(260);Root.UpdateLayout();
+            var img=new RenderTargetBitmap(1152,648,96,96,PixelFormats.Pbgra32);
+            img.Render(Root);
+            var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(img));
+            using var f=File.Create(System.IO.Path.Combine(output,name+".png"));enc.Save(f);Log(name);
+        }
+        static IEnumerable<T> Elements<T>(DependencyObject root) where T:DependencyObject{
+            if(root is T element)yield return element;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+                foreach(var c in Elements<T>(VisualTreeHelper.GetChild(root,i)))yield return c;
+        }
+        Button? Locate(string label)=>Elements<Button>(popup??Root).FirstOrDefault(b=>AutomationProperties.GetName(b)==label);
+        void Click(string label){
+            Root.UpdateLayout();
+            var b=Locate(label)??throw new Exception("Missing button "+label);
+            if(!b.IsEnabled)throw new Exception("Disabled: "+label);
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        async Task Until(Func<bool> ok,int seconds=40){
+            for(int i=0;i<seconds*10;i++){Root.UpdateLayout();if(ok())return;await Task.Delay(100);}
+            throw new Exception("Timeout");
+        }
+        try{
+            if(Environment.GetCommandLineArgs().Contains("--boost96")){
+                var root=Path.Combine(output,"boost-"+Guid.NewGuid().ToString("N"));
+                cfg=new Pref{Folder=root,Nickname="QA_96",Lite=true};
+                if(ProfileChunks(4,16,"RTX")!=6||ProfileChunks(16,12,"Intel UHD")!=8||ProfileChunks(32,16,"GeForce RTX 4070")!=16)throw new Exception("hardware");
+                foreach(var (loader,mc) in new[]{("forge","1.8.9"),("fabric","1.21.1"),("forge","1.20.1"),("neoforge","1.21.1"),("vanilla","1.21.1")})
+                {
+                    var boostKey=Guid.NewGuid().ToString("N");var demo=new Pack("Дом у реки",mc,Instance(root,boostKey),"-Xmx3G",loader=="fabric",boostKey,loader);
+                    cfg.Packs.Add(demo);Directory.CreateDirectory(demo.Folder);SelectPack(demo);
+                    var path=Path.Combine(demo.Folder,"options.txt");
+                    const string raw="renderDistance:23\ncustom:1\n";File.WriteAllText(path,raw);
+                    Manage(demo);Click("Оптимизация");
+                    await Until(()=>Locate("Только моды")!=null||Locate("Применить графику")!=null,70);
+                    await Shot(loader+mc);
+                    if(loader!="vanilla"){
+                        Click("Только моды");await Until(()=>!Busy,120);
+                        Log(finished.First().Detail);
+                        if(File.ReadAllText(path)!=raw||File.Exists(UndoPath(demo))||ActivePack!.Args!=demo.Args)throw new Exception("Mod-only settings");
+                        if(!ContentFiles.Read(demo.Folder).Any())throw new Exception("No mods");
+                        Click("Оптимизация");await Until(()=>Locate("Применить графику")!=null||Locate("Только моды")!=null,70);
+                    }
+                    Click("Больше FPS");Click("Применить графику");await Until(()=>!Busy);
+                    if(!File.ReadAllText(path).Contains("renderDistance:6")||File.ReadAllText(path).Contains("simulationDistance:")!=(mc!="1.8.9"))throw new Exception("Graphics");
+                    Click("Оптимизация");Click("Откат настроек");
+                    if(!File.ReadAllText(path).Contains("renderDistance:23")||!File.ReadAllText(path).Contains("custom:1"))throw new Exception("Restore");
+                    var before=File.ReadAllText(path);var boosted=Adjust(demo,0,2,false);
+                    if(File.ReadAllText(path)!=before||Adjust(boosted,0,0,true).Args!=demo.Args)throw new Exception("Memory");
+                    Log(loader+" "+mc+" PASS");
+                }
+                var comboId=Guid.NewGuid().ToString("N");
+                var combo=new Pack("Проверка","1.21.1",Instance(root,comboId),"-Xmx2G",true,comboId,"fabric");
+                cfg.Packs.Add(combo);Directory.CreateDirectory(combo.Folder);SelectPack(combo);Manage(combo);
+                Click("Оптимизация");await Until(()=>Locate("Моды и графика")!=null);Click("Больше FPS");Click("Моды и графика");await Until(()=>!Busy,120);
+                var comboFile=Path.Combine(combo.Folder,"options.txt");
+                if(!File.ReadAllText(comboFile).Contains("renderDistance:6")||ContentFiles.Read(combo.Folder).Count()<3||ActivePack!.Args!=combo.Args)throw new Exception("Combined");
+                RestoreTuning(combo);
+                if(File.Exists(comboFile)||!ContentFiles.Read(combo.Folder).Any())throw new Exception("Rollback");
+                if(BlockReason(new BoostMod("Sodium","AANobbMI","sodium"),["OptiFine_1.21.jar"])==null)throw new Exception("Conflict");
+                Log("Combined PASS");Log("BOOST PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--ui95")){
+                cfg=new Pref{Folder=Path.Combine(output,"qa95-"+Guid.NewGuid().ToString("N"))};
+                Go(0);LocalProfile(true);await Shot("welcome");
+                Elements<TextBox>(popup!).First().Text="Fox_81";Click("Светлая");Click("Продолжить");await Shot("home95");
+                latestNotice=null;noticeTimer?.Stop();Go(0);await Shot("start95");
+                var key=Guid.NewGuid().ToString("N");
+                var demo=new Pack("Дом у реки","1.21.1",Instance(cfg.Folder,key),"",true,key,"fabric");
+                cfg.Packs.Add(demo);Directory.CreateDirectory(demo.Folder);SelectPack(demo);
+                cfg.PlannedMods[key]=new(){{"P7dR8mSH","Fabric API"}};
+                for(int i=0;i<5;i++){cfg.Theme=i;Go(3);await Shot("theme"+i);}
+                Manage(demo);
+                var wait=new TaskCompletionSource();
+                Work("Дом у реки",async(progress,ct)=>{progress.Report(("Проверка",56));await wait.Task;return "Готово";});
+                await Shot("progress");
+                if(route.PageId!=9)throw new Exception("Jump to downloads");
+                wait.SetResult();await Until(()=>!Busy);await Shot("success");
+                Work("Тест",(_,_)=>throw new IOException("Недоступен файл"));await Shot("error");
+                Click("Статус загрузки");await Shot("detail");Dismiss();
+                if(route.PageId!=9)throw new Exception("Navigation");
+                Click("+ Добавить");await Until(()=>Locate("Добавить Sodium")!=null);Click("Добавить Sodium");await Shot("quick");
+                if(!Planned(demo,"AANobbMI"))throw new Exception("Quick button");
+                Go(3);await Shot("collection95");
+                Go(0);await Shot("main95");
+                Log("UI PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--mods92")){
+                var key=Guid.NewGuid().ToString("N");
+                var root=Path.Combine(output,"qa92-"+key);
+                var demo=new Pack("Test","1.8.9",Instance(root,key),"",false,key,"forge");
+                Directory.CreateDirectory(demo.Folder);
+                cfg=new Pref{Folder=root,Nickname="Tester_92",Packs=[demo],Active=key};
+                var mods=cfg.PlannedMods[key]=new(){{"zV5r3pPn","3D Skin Layers"},{"!","Invalid test"},{"u6dRKJwZ","JEI"},{"1bokaNcj","Xaero"},{"Kp2uclYl","InventoryHUD+"}};
+                Manage(demo);DownloadPlanned(demo);await Until(()=>!Busy,150);
+                Log(finished.First().Detail);
+                foreach(var asset in ContentFiles.Read(demo.Folder))Log(asset.path);
+                if(mods.Count!=1||!mods.ContainsKey("!")||ContentFiles.Read(demo.Folder).Count()<4)throw new Exception("Queue");
+                Log("PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--flow90")){
+                cfg=new Pref{Folder=Path.Combine(output,"qa-"+Guid.NewGuid().ToString("N")),Nickname="Tester_90",Lite=true};
+                Go(0);await Shot("home90");
+                Go(3);await Shot("packs90");Click("Создать сборку");
+                Elements<TextBox>(Page).First().Text="Моя сборка";await Shot("name90");Click("Далее  /  Версия игры");
+                await Until(()=>Locate("Релизы")!=null);Elements<TextBox>(Page).First().Text="1.21.1";
+                await Shot("version90");Click("1.21.1 · Выбрать");await Shot("loader90");
+                Click("Назад");await Until(()=>Locate("1.21.1 · Выбрать")!=null);
+                Click("Вперёд");Click("Создать сборку");await Shot("pack90");
+                var pack=cfg.Packs.Single();
+                if(pack.Name!="Моя сборка" || pack.Kind!="fabric" || Matches(pack.Version,pack.Kind).Length!=0)throw new Exception("Separate instances");
+                Click("+ Добавить");
+                await Until(()=>Locate("Показать ещё")!=null);await Shot("catalog90");
+                Click("Показать ещё");await Until(()=>route.Offset>=40);
+                Click("Назад");if(route.Id!=pack.Id || route.PageId!=9)throw new Exception("Wrong pack");
+                Click("Вперёд");if(route.Offset!=40||route.Id!=pack.Id)throw new Exception("Lost page");
+                foreach(var category in new[]{"Шейдеры","Ресурспаки","Датапаки","Готовые сборки","Моды"}){
+                    Click(category);await Until(()=>Locate("Показать ещё")!=null);
+                    Click("Показать ещё");await Until(()=>route.Offset>=40);
+                    Log(category+" "+route.Offset);
+                }
+                Elements<TextBox>(Page).First().Text="Fabric API";Click("Найти");
+                await Until(()=>Locate("Добавить")!=null);
+                if(route.SelectedProject!="P7dR8mSH")throw new Exception("No Fabric API: "+route.SelectedProject);
+                Click("Добавить");
+                if(Busy || Locate("Добавлено")?.IsEnabled!=false || ContentFiles.Read(pack.Folder).Any())throw new Exception("Premature install");
+                if(!JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.PlannedMods[pack.Id].ContainsKey("P7dR8mSH"))throw new Exception("Not saved");
+                await Shot("planned91");
+                Click("К сборке");Click("Fabric API · Убрать");
+                if(Planned(pack,"P7dR8mSH"))throw new Exception("Removal failed");
+                Click("Назад");Click("Добавить");
+                Elements<TextBox>(Page).First().Text="Sodium";Click("Найти");
+                await Until(()=>Locate("Добавить")!=null);
+                if(route.SelectedProject!="AANobbMI")throw new Exception("Sodium not found");
+                Click("Добавить");Click("К сборке");await Shot("queue91");
+                Click("Скачать всё  (2)");if(route.PageId!=9)throw new Exception("Unexpected downloads");
+                await Until(()=>!Busy,90);
+                if(Planned(pack,"P7dR8mSH")||!ContentFiles.Read(pack.Folder).Any(r=>r.Project=="AANobbMI"))throw new Exception(finished.First().Detail);
+                Log("Queue PASS");
+                await Until(()=>ContentFiles.Read(pack.Folder).Any(r=>r.Project=="P7dR8mSH"),90);
+                Log("Fabric API installed");
+                await Until(()=>!Busy);Dismiss();Manage(pack);await Shot("installed90");
+                Go(3);await Shot("my90");
+                Click("Создать сборку");
+                Elements<TextBox>(Page).First().Text="Вторая сборка";Click("Далее  /  Версия игры");
+                await Until(()=>Locate("Релизы")!=null);Elements<TextBox>(Page).First().Text="1.21.1";
+                Click("1.21.1 · Выбрать");Click("Создать сборку");
+                if(cfg.Packs.Count!=2||pack.Folder==ActivePack!.Folder||ContentFiles.Read(ActivePack.Folder).Any())throw new Exception("Leaked files");
+                Manage(pack);Click("Ресурспаки");Click("+ Добавить");
+                if(route.Id!=pack.Id||route.Kind!="resourcepack"||ActivePack==pack)throw new Exception("Pinned pack");
+                Click("Назад");if(route.Kind!="resourcepacks")throw new Exception("Lost tab");
+                Click("Шейдеры");Click("+ Добавить");
+                if(route.Id!=pack.Id||route.Kind!="shader")throw new Exception("Shader target");
+                Click("Назад");Click("Датапаки");Click("+ Добавить");
+                if(route.Id!=pack.Id||route.Kind!="datapack")throw new Exception("Data target");
+                Log("Separate packs PASS");
+                Log("PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--addons-test")){
+                var root=Path.Combine(output,"addons-"+Guid.NewGuid().ToString("N"));
+                var key=Guid.NewGuid().ToString("N");
+                var demo=new Pack("Fabric 1.21.1","1.21.1",Instance(root,key),"",true,key,"fabric");
+                cfg=new Pref{Folder=root,Nickname="Tester_81",Packs=[demo],Active=key};
+                Directory.CreateDirectory(demo.Folder);
+                var added=await ModInstaller.InstallAsync("P7dR8mSH","mod",demo.Version,demo.Kind,demo.Folder,new Progress<string>(),default);
+                Log(added);
+                var asset=ContentFiles.Read(demo.Folder).First(x=>x.path.EndsWith(added));
+                var prefix=Path.Combine(root,asset.Digest+".resume");
+                var modBytes=File.ReadAllBytes(Path.Combine(demo.Folder,"mods",added));
+                File.WriteAllBytes(prefix,modBytes[..(modBytes.Length/2)]);
+                bool used=false;
+                await ContentFiles.FetchResumable(asset,Path.Combine(root,"resumed.jar"),root,pc=>{if(pc is 49 or 50)used=true;},default);
+                if(!used||File.Exists(prefix)||!File.ReadAllBytes(Path.Combine(root,"resumed.jar")).SequenceEqual(modBytes))throw new Exception("Resume");
+                Log("Partial PASS");
+                Manage(demo);Click(added+" · Включён");Click("Отключить");
+                Click(added+" · Выключен");Click("Включить");
+                Log("Toggle PASS");
+                await TestPacks(demo,Log);
+                Manage(demo);Click(added+" · Включён");Click("Удалить");
+                if(File.Exists(Path.Combine(demo.Folder,"mods",added)))throw new Exception("remove");
+                Log("Addons PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--library-test")){
+                var root=Path.Combine(output,"library-"+Guid.NewGuid().ToString("N"));
+                cfg=new Pref{Folder=root,Nickname="Tester_81",MatchVersion=true};
+                Go(3);await Shot("empty");
+                Pack Add(string name,string kind,string mc){
+                    var key=Guid.NewGuid().ToString("N");
+                    var item=new Pack(name,mc,Instance(root,key),"",kind=="fabric",key,kind);
+                    Directory.CreateDirectory(item.Folder);cfg.Packs.Add(item);return item;
+                }
+                var demo=Add("Fabric 1.21.1","fabric","1.21.1") with {Standalone=true};cfg.Packs[0]=demo;SelectPack(demo);
+                Add("Forge 1.16.5","forge","1.16.5");Add("Vanilla 1.21.1","vanilla","1.21.1");
+                Go(3);await Shot("packs");Go(1);await Until(()=>Locate("Fabric")!=null);Click("Fabric");
+                var search=Elements<TextBox>(Page).First();search.Text="1.21.1";
+                await Shot("versions");Click("Мои версии  (1)");await Shot("local90");Dismiss();Click("1.21.1 · Открыть");await Shot("manage");
+                if(cfg.Packs.Count!=3||Busy)throw new Exception("duplicate");
+                Click("Управление");await Shot("tools");Dismiss();
+                Go(1);await Until(()=>Locate("Fabric")!=null);Click("Fabric");
+                Elements<TextBox>(Page).First().Text="1.21.1";Click("Отдельная сборка 1.21.1");await Shot("editor");Click("Создать сборку");
+                if(cfg.Packs.Count!=4)throw new Exception("separate");
+                OpenVersion("1.21.1","fabric");await Shot("choose");Dismiss();
+                StartPack("Классика");Click("Далее  /  Версия игры");await Until(()=>Locate("Бета")!=null);Click("Бета");Click("b1.7 · Выбрать");Click("Создать сборку");
+                if(ActivePack?.Kind!="vanilla")throw new Exception("beta");
+                SelectPack(demo);Go(2);await Until(()=>Locate("Добавить")!=null);await Shot("mods");
+                Click("Готовые сборки");await Until(()=>Locate("Выбрать выпуск")!=null);await Shot("catalog");
+                cfg.Theme=0;Go(3);await Shot("light");
+                Go(3);
+                var path=Path.Combine(root,"test.mrpack");
+                using(var zip=ZipFile.Open(path,ZipArchiveMode.Create)){
+                    using var w=new StreamWriter(zip.CreateEntry("modrinth.index.json").Open());
+                    w.Write(JsonSerializer.Serialize(new PackArchive.Index(1,"minecraft","Test","1",new(){{"minecraft","1.21.1"}},[])));
+                }
+                ConfirmImport(path,null);await Until(()=>Locate("Импортировать")!=null);Click("Импортировать");await Until(()=>!Busy);
+                if(cfg.Packs.Count!=6)throw new Exception("import");
+                Go(3);ConfirmImport(path,null);await Until(()=>Locate("Открыть сборку")!=null);
+                Click("Открыть сборку");if(cfg.Packs.Count!=6)throw new Exception("reimport");
+                NewInstance("1.21.1","vanilla");Click("Создать сборку");
+                if(cfg.Packs.Count!=7 || ActivePack?.Name!="Vanilla 1.21.1 (2)")throw new Exception("Separate instance");
+                Log("Library PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--geyser-test")){
+                var root=Path.Combine(output,"test-"+Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(root);
+                var path=Path.Combine(root,"vanilla+.mrpack");
+                var progress=new Progress<(string Text,double Percent)>();
+                using(var zip=ZipFile.Open(path,ZipArchiveMode.Create)){
+                    void Add(string name,string value){using var w=new StreamWriter(zip.CreateEntry(name).Open());w.Write(value);}
+                    Add("modrinth.index.json",JsonSerializer.Serialize(new PackArchive.Index(1,"minecraft","Vanilla+","1",
+                        new(){{"minecraft","1.21.1"},{"fabric-loader","0.16.14"}},
+                        [new ContentFile("config/Geyser-Fabric/cache/client_jar.hash",new(),[],50)])));
+                    Add("overrides/config/Geyser-Fabric/cache/client_jar.hash","test");
+                    Add("overrides/config/Geyser-Fabric/cache/client.jar","test");
+                    Add("client-overrides/config/Geyser-Fabric/cache/nested/client.bin","test");
+                    Add("overrides/config/Geyser-Fabric/config.yml","example: true");
+                    Add("client-overrides/config/Geyser-Fabric/config.yml","example: client");
+                }
+                var result=await PackArchive.Import(path,root,progress,default);
+                var dir=Path.Combine(result.Pack.Folder,"config","Geyser-Fabric");
+                if(result.Count!=1||Directory.Exists(Path.Combine(dir,"cache"))||File.ReadAllText(Path.Combine(dir,"config.yml"))!="example: client")throw new Exception("Content mismatch");
+                Log("Import PASS");
+                foreach(var invalid in new[]{"config/Geyser-Fabric/cache/../../escape.txt","config/Geyser-Fabric/cache-other/client.jar","config/test.exe"}){
+                    using(var zip=ZipFile.Open(path,ZipArchiveMode.Update))zip.CreateEntry("overrides/"+invalid);
+                    try{await PackArchive.Import(path,root,progress,default);throw new Exception("Accepted "+invalid);}
+                    catch(InvalidDataException){Log("Rejected "+invalid);}
+                    using(var zip=ZipFile.Open(path,ZipArchiveMode.Update))zip.GetEntry("overrides/"+invalid)!.Delete();
+                }
+                Log("PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--skin-test")){
+                var lib=Path.GetFullPath(Path.Combine(output,"../library"));
+                var identity=Guid.NewGuid().ToString("N");
+                var demo=new Pack("Проверка","26.4.1",Instance(lib,identity),"",true,identity,"fabric","0.20.1");
+                Directory.CreateDirectory(demo.Folder);
+                cfg=new Pref{Nickname="Pilot_81",Folder=lib,Packs=[demo],Active=identity};
+                Go(8);Click("Библиотека");Click("В избранное");Click("Избранное");Click("Пилот");
+                var data=await ElySkin("erickskrauch");
+                RememberSkin("erickskrauch",data);Go(8);
+                await Shot("ely");Click("Библиотека");await Shot("gallery");Click("erickskrauch");Click("В игру");await Shot("apply");Dismiss();
+                var progress=new Progress<(string Text,double Percent)>();
+                Log(demo.Folder);
+                Log(await ApplySkin(demo,cfg.Nickname,data,false,progress,default));
+                if(!ReadSkin(Path.Combine(demo.Folder,"CustomSkinLoader","LocalSkin","skins",cfg.Nickname+".png")).SequenceEqual(data))throw new Exception("PNG");
+                Log(await ApplySkin(demo,cfg.Nickname,data,false,progress,default));
+                Log("PASS");
+                if(Environment.GetCommandLineArgs().Contains("--client")){
+                    File.WriteAllText(Path.Combine(demo.Folder,"options.txt"),"fullscreen:false\noverrideWidth:854\noverrideHeight:480\n");
+                    using var child=await GameEngine.LaunchOfflineAsync(lib,demo,cfg.Nickname,progress,default);
+                    Log("PID "+child.Id);
+                }
+                return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--save-test")){
+                cfg=new Pref { Nickname="Test_80",Folder=Path.Combine(output,"restart-"+Guid.NewGuid().ToString("N")),Skin=PilotSkin(),Slim=true,Outer=false };
+                var testId=Guid.NewGuid().ToString("N");
+                var testPack=new Pack("Restart","1.21.1",Instance(cfg.Folder,testId),"",true,testId);
+                cfg.Packs.Add(testPack);SelectPack(testPack);
+                Work("Test pause",async (_,ct)=>{await Task.Delay(30000,ct);return "";},ticket:new DownloadRecord(testId,"mod","Fabric API","P7dR8mSH"));
+                await Task.Delay(250);
+                Log("Closing with pending job");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--restore-test")){
+                if(cfg.Nickname!="Test_80"||previewPixels==null||!previewPixels.SequenceEqual(PilotSkin())||!thinArms||outerLayer||cfg.Resume.Count!=1)
+                    throw new Exception("Restart settings missing");
+                Go(5);await Shot("resuming");Click("Fabric API · Продолжить");Click("Продолжить");await Until(()=>!Busy,80);
+                if(cfg.Resume.Count!=0||finished.First().Failed||!Directory.EnumerateFiles(Path.Combine(ActivePack!.Folder,"mods"),"*.jar").Any())
+                    throw new Exception("Restart download failed");
+                Manage(ActivePack! with{ModLoader="forge",Fabric=false});Click("Управление");Click("Ещё · Открыть");await Shot("forge-tools");
+                Log("Restart skin and queue PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--release89")){
+                var root=Path.Combine(output,"release-"+Guid.NewGuid().ToString("N"));
+                var key=Guid.NewGuid().ToString("N");
+                var demo=new Pack("Дом у реки","1.12.2",Instance(root,key),"",false,key,"forge","14.23.5.2859");
+                cfg=new Pref{Folder=root,Nickname="Tester_89"};
+                Go(0);await Shot("first");
+                cfg.Packs.Add(demo);SelectPack(demo);
+                Directory.CreateDirectory(demo.Folder);
+                Go(0);await Shot("home");
+                Go(1);await Until(()=>Locate("Forge")!=null);Click("Forge");
+                Elements<TextBox>(Page).First().Text="1.12.2";
+                await Shot("forge89");NewInstance("1.12.2","forge");await Shot("new89");
+                var builds=GameEngine.LoaderChoices("1.12.2","forge");
+                Log("Forge releases "+builds.Length);
+                Click("Все версии  ("+builds.Length+")");await Task.Delay(3200);await Shot("builds");
+                Elements<TextBox>(popup!).First().Text="2847";Click("Выпуск 14.23.5.2847");
+                Click("Создать сборку");if(ActivePack!.LoaderVersion!="14.23.5.2847")throw new Exception("pin");
+                Manage(demo);await Shot("pack89");Click("Управление");await Shot("tools89");
+                var qaWorld=Path.Combine(demo.Folder,"saves","Test");
+                Directory.CreateDirectory(qaWorld);File.WriteAllText(Path.Combine(qaWorld,"level.dat"),"unchanged");
+                await BackupBeforeChange(demo,new Progress<(string Text,double Percent)>(),default);
+                if(!Directory.GetFiles(BackupDir(demo),"*.zip").Any())throw new Exception("backup");
+                Click("Убрать сборку");Click("В архив");Click("Архив");Click(demo.Name+" · Вернуть");
+                if(ActivePack!=demo||!File.Exists(Path.Combine(qaWorld,"level.dat")))throw new Exception("archive");
+                Log("Archive PASS");Diagnostics(demo);await Shot("report");
+                if(Report(demo,1).Contains(root)||Report(demo,1).Contains(cfg.Nickname))throw new Exception("private data");
+                Dismiss();Go(8);Click("Библиотека");await Shot("closet");Dismiss();
+                var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Work("Проверка паузы",async (progress,ct)=>{
+                    await ready.Task;await TransferMeter.Wait(ct);TransferMeter.Add(1024);
+                    return "ran";
+                },ticket:new DownloadRecord(key,"game",demo.Name));
+                Go(5);Click("Пауза");ready.SetResult();await Task.Delay(220);if(!Busy)throw new Exception("pause");
+                await Shot("pause");Click("Продолжить");await Until(()=>!Busy);Log("Pause PASS");
+                var mod=await ModInstaller.InstallAsync("u6dRKJwZ","mod",demo.Version,"forge",demo.Folder,new Progress<string>(),default);
+                Log("Legacy mod "+mod);
+                Go(2);await Until(()=>Locate("Добавить")!=null||Locate("В сборке")!=null);
+                await Shot("catalog89");ProjectGallery("1eAoo2KR","Галерея");await Task.Delay(3200);await Shot("gallery89");Dismiss();
+                var choices=await ModInstaller.Choices("LOpKHB2A","1.21.1","fabric",default);
+                var waystone=choices.First(x=>x.RequiredProjects.Length>0);
+                DependencySummary(demo,"LOpKHB2A","Waystones",[],choices,waystone);
+                await Until(()=>Elements<TextBlock>(popup!).Any(x=>x.Text.Contains("Balm")),12);
+                await Shot("dependencies");Dismiss();
+                Go(4);Click("О 8to1");await Shot("about");Dismiss();
+                foreach(double dpi in new[]{1.25,1.50}){
+                    Width=1152/dpi;Height=648/dpi;
+                    Go(3);await Task.Delay(150);Root.UpdateLayout();
+                    if(Math.Abs(Root.ActualWidth-1152)>2||Math.Abs(Root.ActualHeight-648)>2)throw new Exception("Viewbox");
+                    Log("Viewbox "+dpi+" OK");
+                }
+                Log("QA PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--forge89")){
+                var args=Environment.GetCommandLineArgs();
+                var root=Path.GetFullPath(Path.Combine(output,"../../qa085/library"));
+                var mc=args[Array.IndexOf(args,"--forge89")+1];
+                var build=args[Array.IndexOf(args,"--forge89")+2];
+                var key=Guid.NewGuid().ToString("N");
+                var demo=new Pack("Test",mc,Instance(root,key),"",false,key,"forge",build);
+                Directory.CreateDirectory(demo.Folder);
+                Log(demo.Folder);
+                if(args.Contains("--jei"))Log(await ModInstaller.InstallAsync("u6dRKJwZ","mod",demo.Version,"forge",demo.Folder,new Progress<string>(),default));
+                var progress=new Progress<(string Text,double Percent)>(x=>{if(x.Percent<7||x.Percent>68)Log(x.Text);});
+                if(args.Contains("--play")){
+                    File.WriteAllText(Path.Combine(demo.Folder,"options.txt"),"fullscreen:false\noverrideWidth:854\noverrideHeight:480\n");
+                    using var proc=await GameEngine.LaunchOfflineAsync(root,demo,"Pilot_81",progress,default);
+                    Log("PID "+proc.Id);
+                }else await GameEngine.InstallAsync(root,demo,progress,default);
+                Log("Installed "+Installed(demo));return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--loaders")){
+                await TestLoaders(Log);Log("LOADERS PASS");return;
+            }
+            cfg = new Pref { Theme=3,Sky="Закат",Season="Осень",Folder=System.IO.Path.Combine(output,"qa-"+Guid.NewGuid().ToString("N")) };
+            cfg.Tone=4;
+            if(Wave(true).Length<10000)throw new Exception("sound");
+            Go(0);LocalProfile(true);await Shot("welcome");
+            Click("Продолжить");if(popup==null)throw new Exception("Blank nickname");
+            Elements<TextBox>(popup).First().Text="Лис_81";
+            Click("Экономный режим");Click("Продолжить");
+            if(!cfg.Lite || cfg.Nickname!="Лис_81")throw new Exception("Profile");
+            Click("Изменить ник");Elements<TextBox>(popup!).First().Text="Fox_81";Click("Сохранить");
+            if(JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Nickname!="Fox_81")throw new Exception("Nickname persistence");
+            cfg.Lite=false;Go(0);await Shot("home");
+            Click("Скины");await Shot("skin");
+            Directory.CreateDirectory(cfg.Folder);
+            var filePng=Path.Combine(cfg.Folder,"pilot.png");
+            var png=new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(64,64,96,96,PixelFormats.Bgra32,null,PilotSkin(),256)));
+            using(var dst=File.Create(filePng))png.Save(dst);
+            previewPixels=ReadSkin(filePng);
+            if(!previewPixels.SequenceEqual(PilotSkin()))throw new Exception("Skin pixel mismatch");
+            Click("Тонкие");Click("Второй слой  /  Вкл");Click("Анфас");
+            if(!thinArms||outerLayer||skinAngle!=0)throw new Exception("Skin controls");
+            var savedSkin=JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!;
+            if(savedSkin.Skin==null||!savedSkin.Skin.SequenceEqual(PilotSkin())||!savedSkin.Slim||savedSkin.Outer)throw new Exception("Skin persistence");
+            Log("Skin persistence PASS");
+            Click("Сбросить");Go(0);
+            var logs=Directory.CreateDirectory(Path.Combine(cfg.Folder,"logs"));
+            File.WriteAllText(Path.Combine(logs.FullName,"latest.log"),"java.lang.OutOfMemoryError: Java heap space");
+            var hint=ExitHint(new Pack("Test","1.21.1",cfg.Folder,""),DateTime.UtcNow.AddSeconds(-10));
+            if(!hint.Contains("ОЗУ"))throw new Exception("Exit hint");
+            Log("Local PNG and exit hints OK");
+            Cursor QueryPointer(UIElement target)
+            {
+                var request = new QueryCursorEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                    { RoutedEvent = Mouse.QueryCursorEvent };
+                target.RaiseEvent(request);
+                return request.Cursor;
+            }
+            var pointer = QueryPointer(Page);
+            if (pointer == null || pointer == Cursors.Arrow || pointer == Cursors.Hand ||
+                pointer == QueryPointer(Locate("Выбрать версию")!))
+                throw new Exception("Cursor mismatch");
+            WorldOptions();
+            await Shot("landscape");
+            if (Elements<TextBlock>(popup!).Any(t => t.Text is "Курсор" or "Пиксельный" or "Системный"))
+                throw new Exception("Unexpected cursor controls");
+            Dismiss();
+            Go(3);
+            Edit(new Pack("Test", "1.21.1", "", ""));
+            await Task.Delay(100);
+            Root.UpdateLayout();
+            if (QueryPointer(Elements<TextBox>(Page).First()) != Cursors.IBeam)
+                throw new Exception("Text cursor mismatch");
+            Log("Compact cursor PASS");
+            Go(0);
+            if (Environment.GetCommandLineArgs().Contains("--cursor-test")) return;
+            ChooseMode(true);await Shot("modes");
+            if(Locate("Официальный лаунчер")?.IsEnabled != false || Locate("Через 8to1")?.IsEnabled != true)throw new Exception("Mode availability");
+            Click("Запомнить выбор");Click("Через 8to1");
+            var id=Guid.NewGuid().ToString("N");
+            var p=new Pack("Лисья долина","1.21.1",Instance(cfg.Folder,id),"-Xmx3G",true,id);
+            cfg.Packs.Add(p);SelectPack(p);
+            var world=System.IO.Path.Combine(p.Folder,"saves","Лес");
+            Directory.CreateDirectory(world);
+            File.WriteAllText(System.IO.Path.Combine(world,"level.dat"),"sample");
+            File.WriteAllText(System.IO.Path.Combine(world,"session.lock"),"sample");
+            cfg.Theme=4;
+            try { await FetchVersions(); }catch(System.Net.Http.HttpRequestException){}
+            if (Environment.GetCommandLineArgs().Contains("--version-test"))
+            {
+                if(versions.Count==0)throw new Exception("Missing Mojang manifest");
+                var old=versions.Where(v=>v.type is "old_alpha" or "old_beta").ToList();
+                if(old.Count==0)throw new Exception("Empty historical catalog");
+                foreach(var v in old)
+                {
+                    if(!GameEngine.IsHistorical(v.id) || !GameEngine.Supports(v.id,"vanilla") ||
+                        new[]{"fabric","forge","neoforge"}.Any(k=>GameEngine.Supports(v.id,k)))
+                        throw new Exception("Wrong loader for "+v.id);
+                }
+                if(versions.Any(v=>v.type is "release" or "snapshot" && GameEngine.IsHistorical(v.id)))
+                    throw new Exception("Modern version misclassified");
+                Log($"Historical Vanilla only: {old.Count} of {versions.Count} versions");
+                foreach(var (version,expected) in new[]{("1.13.2",false),("1.14",true),("1.21.1",true),("26.4.1",true),("26.4.1-rc-2",true),("12w01a",false)})
+                    if(GameEngine.Supports(version,"fabric")!=expected)throw new Exception("Fabric: "+version);
+                if((p with {ModLoader="vanilla"}).Kind!="vanilla" || (p with {ModLoader="fabric",Fabric=false}).Kind!="fabric")
+                    throw new Exception("Loader field precedence");
+                StartPack("Классика");Click("Далее  /  Версия игры");await Until(()=>Locate("Бета")!=null);Click("Бета");Click("b1.7 · Выбрать");
+                if(Locate("Vanilla")==null||Locate("Fabric")!=null||Locate("Forge")!=null||Locate("NeoForge")!=null)
+                    throw new Exception("Unexpected beta option");
+                await Shot("beta-editor");
+                Click("Создать сборку");
+                var beta=ActivePack!;
+                if(beta.Kind!="vanilla"||beta.Fabric||beta.Version!="b1.7"||Locate("Моды")!=null)
+                    throw new Exception("Invalid beta profile");
+                await Shot("beta-profile");
+                var index=cfg.Packs.IndexOf(beta);
+                cfg.Packs[index]=beta with {Name="Мой мир",Fabric=true,ModLoader="fabric",LoaderVersion="0.16.14"};
+                PrepareProfiles();
+                if(ActivePack is not {Kind:"vanilla",Name:"Мой мир",Fabric:false,LoaderVersion:""}||ActivePack.Folder!=beta.Folder)
+                    throw new Exception("Migration failed");
+                var bad=Path.Combine(cfg.Folder,"bad-beta.mrpack");
+                using(var archive=ZipFile.Open(bad,ZipArchiveMode.Create))
+                using(var writer=new StreamWriter(archive.CreateEntry("modrinth.index.json").Open()))
+                    writer.Write("""{"formatVersion":1,"game":"minecraft","name":"Beta","versionId":"1","dependencies":{"minecraft":"b1.7","fabric-loader":"0.16.14"},"files":[]}""");
+                var reporter=new Progress<(string Text,double Percent)>();
+                try{await PackArchive.Import(bad,cfg.Folder,reporter,default);throw new Exception("Invalid beta pack accepted");}
+                catch(InvalidDataException ex) when(ex.Message.Contains("b1.7")){Log("Invalid beta pack rejected");}
+                try{await GameEngine.InstallAsync(cfg.Folder,beta with {ModLoader="fabric",Fabric=true},reporter,default);throw new Exception("Fabric beta accepted");}
+                catch(InvalidDataException ex) when(ex.Message.Contains("загрузчиком")){Log("Fabric beta blocked before installation");}
+                if(Environment.GetCommandLineArgs().Contains("--install-beta"))
+                {
+                    await GameEngine.InstallAsync(cfg.Folder,beta,reporter,default);
+                    if(!Installed(beta)||Directory.Exists(Path.Combine(beta.Folder,"mods"))||File.Exists(Path.Combine(beta.Folder,".8to1-fabric.json")))
+                        throw new Exception("Beta installation did not match Vanilla");
+                    Log("Vanilla b1.7 installation OK");
+                }
+                cfg.Packs.RemoveAt(index);SelectPack(p);
+                Go(1);Click("Релизы");
+                Elements<TextBox>(Page).First().Text="26.4.1";
+                Click("26.4.1 · Установить");
+                if(Elements<TextBox>(Page).First().Text!="Vanilla 26.4.1")throw new Exception("Wrong default loader");
+                Click("Fabric");
+                if(Elements<TextBox>(Page).First().Text!="Fabric 26.4.1")throw new Exception("Fabric selection");
+                Log("Version controls PASS");
+                Go(1);Click("Forge");await Shot("forge-filter");
+                NewInstance("26.4.1","forge");await Shot("forge-editor");
+                Click("NeoForge");await Shot("neo-editor");
+                Click("Создать сборку");
+                if(ActivePack!.Kind!="neoforge" || !ActivePack.LoaderVersion.StartsWith("26.4.1."))throw new Exception("NeoForge selection");
+                var testForge=new Pack("Forge 26.4.1","26.4.1",cfg.Folder,"",false,Guid.NewGuid().ToString("N"),"forge");
+                cfg.Packs.Add(testForge);
+                ChooseMod("u6dRKJwZ","Just Enough Items",[]);
+                await Until(()=>Locate("Forge 26.4.1 · Нет файла для Forge 26.4.1")!=null && Locate("NeoForge 26.4.1 · Выбрать файл")!=null,20);
+                await Shot("mod-target");
+                Click("NeoForge 26.4.1 · Выбрать файл");await Shot("mod-files");Dismiss();
+                cfg.Packs.Remove(testForge);cfg.Packs.Remove(ActivePack!);SelectPack(p);
+            }
+            Go(0);await Shot("sunset");
+            Click("Свернуть меню");
+            cfg.Season="Зима";cfg.Sky="Ночь";cfg.Weather="Снег";Go(0);await Shot("night");
+            cfg.Season="Весна";cfg.Sky="День";cfg.Weather="Дождь";cfg.Theme=0;cfg.Compact=false;Go(0);await Shot("day");
+            WorldOptions();await Shot("weather");Dismiss();
+            Go(4);await Shot("settings");
+            cfg.Theme=4;Go(3);await Shot("packs");Edit(new Pack("Java 1.21.1","1.21.1",cfg.Folder,""));
+            Click("NeoForge");await Shot("new-loader");Manage(p);await Shot("profile");
+            Click("Оптимизация");await Shot("performance");Dismiss();
+            var options=Path.Combine(p.Folder,"options.txt");
+            File.WriteAllText(options,"renderDistance:23\ncustom:1\n");
+            var tuned=Adjust(p,6,2,false);
+            if(!File.ReadAllText(options).Contains("renderDistance:6"))throw new Exception("Performance");
+            var original=Adjust(tuned,6,2,true);
+            if(original.Args!=p.Args||!File.ReadAllText(options).Contains("renderDistance:23")||!File.ReadAllText(options).Contains("custom:1"))throw new Exception("Revert");
+            Log("Performance restore OK");
+            Click("Управление");Click("Настроить · Открыть");await Shot("edit");Click("Сохранить");
+            Click("Управление");Click("Диагностика · Открыть");await Shot("diagnostics");Click("Закрыть");
+            Click("Управление");Click("Копии миров · Открыть");Click("Создать ZIP");await Until(()=>!Busy);
+            using(var zip=System.IO.Compression.ZipFile.OpenRead(Directory.GetFiles(BackupDir(p),"*.zip").Single()))
+                if(zip.Entries.Single().FullName!="Лес/level.dat")throw new Exception("ZIP content");
+            var snapshot=Directory.GetFiles(BackupDir(p),"*.zip").Single();
+            File.WriteAllText(Path.Combine(world,"level.dat"),"unchanged");
+            await RestoreWorlds(p,snapshot,new Progress<(string Text,double Percent)>(),default);
+            var copies=Directory.GetDirectories(Path.Combine(p.Folder,"saves"));
+            if(copies.Length!=2||File.ReadAllText(Path.Combine(world,"level.dat"))!="unchanged"||
+               File.ReadAllText(Path.Combine(copies.Single(w=>w!=world),"level.dat"))!="sample")throw new Exception("Restore error");
+            Log("ZIP and restore verified");
+            Work("Отмена",async (pr,ct)=>{pr.Report(("Проверка отмены",37));await Task.Delay(15000,ct);return "";});
+            Work("Следующая задача",(_,_)=>Task.FromResult("Проверка пройдена"));
+            await Shot("queue");Click("Отменить");await Until(()=>!Busy);
+            if(finished[0].State!="Готово"||finished[1].State!="Отменено")throw new Exception("queue");
+            await Shot("downloads");
+            StartTracking(p);await Task.Delay(1100);TrackTime(true,0);
+            Go(7);await Shot("stats");
+            var project=JsonSerializer.Deserialize<JsonElement>("""{"title":"Test mod","project_type":"mod","description":"Example","author":"Test","slug":"test","project_id":"test","downloads":12,"versions":["1.21.1"]}""");
+            cfg.Stars.Add("test",project);Save();
+            var restored=JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!;
+            if(restored.History[id].Seconds<1||restored.Stars.Count!=1||!restored.Remember||restored.Sky!="День")throw new Exception("prefs");
+            Go(6);await Shot("favorites");Click("Убрать из избранного");
+            if(cfg.Stars.Count>0)throw new Exception("star");
+            Go(2);await Task.Delay(2000);await Shot("catalog");
+            if(Locate("В избранное")!=null){Click("В избранное");Go(6);await Shot("saved");}
+            if(Environment.GetCommandLineArgs().Contains("--mod-test")){
+                InstallAddon(p,"P7dR8mSH","Fabric API","mod",p.Folder);
+                await Until(()=>!Busy,80);
+                Log(finished.First().Detail);
+                if(finished.First().Failed || !cfg.Projects[p.Id].Contains("P7dR8mSH"))throw new Exception("Mod install");
+                Manage(p);Click("Проверить");await Until(()=>!Busy,60);
+                Log(finished.First().Detail);
+                if(finished.First().Failed || !finished.First().Detail.Contains("1 из 1"))throw new Exception("Updates");
+                await Shot("updates");
+                Manage(p);Click("Управление");Click("Ещё · Открыть");await Shot("tools");Click("Закат");await Shot("covers");
+                if(cfg.Covers.GetValueOrDefault(p.Id)!="Закат")throw new Exception("Cover");
+                var clone=await CopyProfile(p,default);
+                if(Directory.Exists(Path.Combine(clone.Folder,"saves")))throw new Exception("World copied");
+                var mod=Directory.GetFiles(Path.Combine(clone.Folder,"mods"),"*.jar").Single();
+                File.Copy(mod,Path.Combine(clone.Folder,"mods","duplicate.jar"));
+                if(!AuditMods(clone).Contains("Дубликат"))throw new Exception("Missing duplicate");
+                ArchiveMod(clone,Path.Combine(clone.Folder,"mods","duplicate.jar"));
+                Manage(clone);
+                Click(Path.GetFileName(mod)+" · Включён");Click("Отключить");
+                Click(Path.GetFileName(mod)+" · Выключен");Click("Удалить");
+                if(File.Exists(mod+".disabled")||File.Exists(mod)||Directory.GetFiles(Path.Combine(clone.Folder,".8to1-removed"),"*",SearchOption.AllDirectories).Length!=2)throw new Exception("Archive mod");
+                Log("Copy, duplicate detection, disable and remove PASS");
+                cfg.Resume.Add(new(p.Id,"mod","Fabric API","P7dR8mSH"));Save();
+                cfg.Resume=JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Resume;
+                Go(5);Click("Fabric API · Продолжить");Click("Продолжить");await Until(()=>!Busy,80);
+                if(cfg.Resume.Count!=0||finished.First().Failed)throw new Exception("Resume");
+                Log("Queue restore PASS");
+                var ids=await ModInstaller.Batch(clone,["P7dR8mSH","u6dRKJwZ"],new Progress<string>(),default);
+                if(!ids.Contains("P7dR8mSH")||!ids.Contains("u6dRKJwZ"))throw new Exception("Batch");
+                Log("Batch PASS");
+                await TestPacks(p,Log);
+            }
+            Log("PASS");
+        }catch(Exception e){Log(e.ToString());}
+        finally{Close();}
+    }
+}
+#endif

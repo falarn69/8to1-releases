@@ -1,0 +1,50 @@
+{
+  "wood-nav.wav": {
+    "durationMs": 100,
+    "peakDbFS": -5.06,
+    "rmsDbFS": -17.82,
+    "kWeightedRmsDb": -17.5,
+    "mean": 0,
+    "sha256": "fdf4614f4cb63672a48235e9d1e282f17d99ddac0e4ca77b3495c6b81c71fbe9"
+  },
+  "wood-confirm.wav": {
+    "durationMs": 164,
+    "peakDbFS": -5.15,
+    "rmsDbFS": -17.86,
+    "kWeightedRmsDb": -17.5,
+    "mean": 0,
+    "sha256": "f2076c0eecd472129038d858d2e5b57a3756f5cda1d57ef3aafe8ae98b4126c7"
+  },
+  "drop-nav.wav": {
+    "durationMs": 128,
+    "peakDbFS": -6.64,
+    "rmsDbFS": -17.66,
+    "kWeightedRmsDb": -17.5,
+    "mean": 0,
+    "sha256": "8d83cf7a3df0a8e9a0041eb8f7a936e749f692dfcab6fa12c3158cdfd10faa7b"
+  },
+  "drop-confirm.wav": {
+    "durationMs": 210,
+    "peakDbFS": -6.54,
+    "rmsDbFS": -17.68,
+    "kWeightedRmsDb": -17.5,
+    "mean": 0,
+    "sha256": "247e7db089730cd10453248a2547d33d48b4af1cfd7c44106fa77ad14cf17e39"
+  },
+  "arcade-nav.wav": {
+    "durationMs": 92,
+    "peakDbFS": -11.59,
+    "rmsDbFS": -17.63,
+    "kWeightedRmsDb": -17.5,
+    "mean": 0.000003,
+    "sha256": "165aa185151aaceed012ac31042302b3ec336c28fc59a61532783c1234f63201"
+  },
+  "arcade-confirm.wav": {
+    "durationMs": 174,
+    "peakDbFS": -11.45,
+    "rmsDbFS": -17.78,
+    "kWeightedRmsDb": -17.5,
+    "mean": 0,
+    "sha256": "1ad7b8f32267e8245c3aa7b549aa629d2f237889b6f2023d5d5d07842f67f7ac"
+  }
+}

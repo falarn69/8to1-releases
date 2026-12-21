@@ -1,0 +1,28 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="8to1 Launcher" Manufacturer="8to1" Version="0.9.6" Language="1049" Codepage="1251"
+           Scope="perUser" UpgradeCode="8DB9D863-6D9E-44A9-B9F0-55E072B3C65A">
+    <SummaryInformation Description="8to1 Launcher для Windows" Codepage="1251" />
+    <MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия 8to1." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Icon Id="Portal.ico" SourceFile="portal.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Portal.ico"/>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programs" Name="Programs">
+        <Directory Id="INSTALLDIR" Name="8to1 Launcher">
+          <Component Id="Launcher" Guid="60F45245-DA8D-4B58-93B9-D994F070B28B">
+            <RegistryValue Root="HKCU" Key="Software\8to1\Launcher" Name="InstallLocation" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+            <File Id="File0" Source="$(Payload)\8to1.exe" />
+            <File Id="File8" Source="$(Payload)\ThirdParty.txt" />
+            <File Id="File9" Source="$(Payload)\README.txt" />
+            <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="8to1 Launcher" Target="[#File0]" WorkingDirectory="INSTALLDIR" Icon="Portal.ico"/>
+            <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="8to1 Launcher" Target="[#File0]" WorkingDirectory="INSTALLDIR" Icon="Portal.ico"/>
+            <RemoveFolder Id="RemoveApp" Directory="INSTALLDIR" On="uninstall"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder"/>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <Feature Id="Main" Title="8to1 Launcher" Level="1"><ComponentRef Id="Launcher"/></Feature>
+  </Package>
+</Wix>
