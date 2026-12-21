@@ -40,6 +40,62 @@ public partial class MainWindow
             throw new Exception("Timeout");
         }
         try{
+            if(Environment.GetCommandLineArgs().Contains("--live102")){
+                var key102=Guid.NewGuid().ToString("N");var dir102=Path.Combine(output,"live102");
+                cfg=new Pref{Folder=dir102,Nickname="QA_Test",Lite=true,ShareActivity=true};
+                social?.Dispose();social=new Social(Social.Production,dir102);
+                var a=social;
+                using var b=new Social(Social.Production,Path.Combine(dir102,"b"));
+                if(!a.Registered)await a.SignIn("qa"+key102[..10],Guid.NewGuid()+"!Z1",true);
+                Log(a.Me.ToString());
+                if(b.Me==Guid.Empty)await b.Guest();Log(b.Me.ToString());
+                foreach(var oldBond in await a.Read<Social.Bond>("bonds"))if(oldBond.sender==b.Me||oldBond.recipient==b.Me)await a.Change("bonds?id=eq."+oldBond.id,null,System.Net.Http.HttpMethod.Delete);
+                cfg.SocialEnabled=true;Go(13);
+                await Until(()=>Elements<TextBlock>(Page).Any(x=>x.Text.StartsWith("Друзья   0")),12);
+                await b.Change("bonds",new{recipient=a.Me});
+                await Until(()=>Locate("Принять")!=null,10);Log("incoming live PASS");
+                Click("Принять");await Until(()=>Locate("Отправить")!=null,10);
+                var pair102=(await b.Read<Social.Bond>("bonds")).Single();
+                await b.Ping("В игре b1.7.3");
+                await Until(()=>Elements<TextBlock>(Page).Any(x=>x.Text=="В игре b1.7.3"),10);
+                playingVersion="b1.7.3";await Heartbeat();
+                if(!(await b.Snapshot(pair102.id)).online.Any(x=>x.player==a.Me&&x.activity=="В игре b1.7.3"))throw new Exception("beta");
+                await b.Hide();await Until(()=>Elements<TextBlock>(Page).Any(x=>x.Text=="Не в сети"),10);Log("presence PASS");
+                await b.Change("letters",new{bond=pair102.id,body="Игра",kind="join",attachment="play.example.org:25565\n1.20.1"});
+                await Until(()=>Locate("Подключиться")!=null,10);await Shot("live");Click("Подключиться");await Until(()=>Locate("Скопировать адрес")!=null);Click("Назад");
+                var share102=new Pack("Пример","1.20.1",Path.Combine(dir102,"source"),"",true,"demo","fabric","0.16.14");
+                Directory.CreateDirectory(Path.Combine(share102.Folder,"mods"));
+                byte[] sample="QA metadata only"u8.ToArray();
+                var mod102=new ContentFile("mods/test.jar",new(){{"sha512",Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(sample))}},["https://cdn.modrinth.com/data/TESTTEST/versions/TESTTEST/test.jar"],sample.Length);
+                File.WriteAllBytes(Path.Combine(share102.Folder,mod102.path),sample);
+                ContentFiles.Record(share102.Folder,[mod102]);
+                var encoded=await Manifest(share102);Log("manifest "+encoded.Length);
+                await b.Change("letters",new{bond=pair102.id,body="Сборка",kind="pack",attachment=encoded});
+                await Until(()=>Locate("Скачать сборку")!=null,12);Click("Скачать сборку");
+                await Until(()=>Locate("Скачать")!=null,12);await Shot("download");
+                Dismiss();
+                await a.Change("bonds?id=eq."+pair102.id,null,System.Net.Http.HttpMethod.Delete);
+                await Until(()=>Locate("Отправить")==null,10);
+                var peerCode=(await b.Read<Social.Player>("players")).Single().friend_code;
+                Click("+ Добавить");Elements<TextBox>(popup!).Single().Text=peerCode;Click("Отправить заявку");
+                await Until(()=>Locate("Отменить заявку")!=null,10);
+                var outgoing=(await b.Read<Social.Bond>("bonds")).Single();
+                await b.Change("bonds?id=eq."+outgoing.id,new{accepted=true},System.Net.Http.HttpMethod.Patch);
+                await Until(()=>Locate("Отправить")!=null,10);
+                Click("Сборка");Click("Назад");
+                await a.Change("bonds?id=eq."+outgoing.id,null,System.Net.Http.HttpMethod.Delete);
+                Log("outgoing live PASS");
+                if(encoded!=await Manifest(share102))throw new Exception("unstable archive");
+                var cacheDir=Path.Combine(dir102,".8to1-downloads");Directory.CreateDirectory(cacheDir);
+                File.WriteAllBytes(Path.Combine(cacheDir,mod102.Digest+".part"),sample);
+                var parcel=Path.Combine(dir102,"incoming.mrpack");
+                File.WriteAllBytes(parcel,Convert.FromBase64String(encoded));
+                var received=await PackArchive.Import(parcel,dir102,new Progress<(string Text,double Percent)>(),default);
+                if(received.Pack.LoaderVersion!="0.16.14"||!File.ReadAllBytes(Path.Combine(received.Pack.Folder,mod102.path)).SequenceEqual(sample))throw new Exception("pack mismatch");
+                Log("cached import PASS");
+                await ClearPresence();Log("PASS live");return;
+            }
+
             if(Environment.GetCommandLineArgs().Contains("--fox100")){
                 cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true};
                 Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Снежная");Click("Готово");

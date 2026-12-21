@@ -193,7 +193,7 @@ public partial class MainWindow
         return msg;
     }
 
-    void RunGame(Pack p, bool play, bool? applySkin = null)
+    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null)
     {
         if (play && Busy) { Notice("Идёт загрузка","Дождись завершения загрузок перед запуском."); return; }
         if (OfficialMode && play)
@@ -212,8 +212,8 @@ public partial class MainWindow
         {
             var prompt=Dialog("Применить скин перед запуском?",720);
             prompt.Children.Add(Explain($"В сборке «{p.Name}» выбранный скин для {player} ещё не настроен. Установим CustomSkinLoader с Modrinth и сохраним скин на этом ПК. При несовместимости можно запустить игру без изменений."));
-            prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true);},true),
-                Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false);}),10)),0,20));
+            prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true,invite);},true),
+                Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false,invite);}),10)),0,20));
             return;
         }
         SelectPack(p);
@@ -229,8 +229,8 @@ public partial class MainWindow
             if(applySkin==true && previewPixels is {} skin)
                 await ApplySkin(p,player,skin,thinArms,progress,ct);
             game = auth.Current is { IsValid: true } account
-                ? await GameEngine.LaunchAsync(Library(p), p, account, progress, ct)
-                : await GameEngine.LaunchOfflineAsync(Library(p), p, cfg.Nickname, progress, ct);
+                ? await GameEngine.LaunchAsync(Library(p), p, account, progress, ct,invite)
+                : await GameEngine.LaunchOfflineAsync(Library(p), p, cfg.Nickname, progress, ct,invite);
             Observe(game, p);
             return "";
         }, play, play ? null : new DownloadRecord(p.Id,"game",p.Name));
@@ -267,6 +267,7 @@ public partial class MainWindow
         try
         {
             var started = DateTime.UtcNow.AddSeconds(-3);
+            playingPack=p.Id;playingVersion=p.Version;SignalPresence();
             StartTracking(p);
             await child.WaitForExitAsync();
             TrackTime(true, child.ExitCode);
@@ -274,7 +275,7 @@ public partial class MainWindow
                 Notice("Игра закрылась с кодом " + child.ExitCode, ExitHint(p, started));
         }
         catch (InvalidOperationException) { }
-        finally { if (game == child) game = null; child.Dispose(); }
+        finally { if (game == child){ game = null;playingPack=playingVersion=null;SignalPresence();} child.Dispose(); }
     }
 }
 

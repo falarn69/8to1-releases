@@ -30,7 +30,7 @@ internal static class Camp
         return p.Image();
     }
 
-    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false)
+    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false,int step=-1)
     {
         var p = new Pixels(40, 40);
         void B(int x, int y, int w, int h, uint c) => p.Rect(x, y, w, h, c);
@@ -60,6 +60,16 @@ internal static class Camp
         B(9, 24, 9, 5, cream);
         B(8, 28, 5, 2, ink);
         B(15, 28, 5, 2, ink);
+        if(step>=0){
+            int stride=new[]{-2,0,2,0}[step];
+            foreach(int x in new[]{10,15,21,26}){
+                int dx=(x==10||x==26)?stride:-stride;
+                int lift=(x==10||x==26?step==1:step==3)?2:0;
+                B(x,26,3,5-lift,baseCoat);
+                B(x+dx,30-lift,4,3,ink);
+                B(x+dx+1,30-lift,2,1,cream);
+            }
+        }
         int top = awake ? 10 : 13;
         void H(int x, int dy, int w, int h, uint color) => B(x, top + dy, w, h, color);
         H(3, 3, 17, 10, ink);

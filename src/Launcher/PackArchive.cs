@@ -194,14 +194,18 @@ internal static class PackArchive
                 items.Add(new(key, new() { { "sha1", hash }, { "sha512", item.Digest } }, [item.Source], item.fileSize));
             }
         }
-        var manifest = new Index(1, "minecraft", p.Name, "1.0", deps, items.ToArray());
+        var manifest = new Index(1, "minecraft", p.Name, "1.0", deps, items.OrderBy(x=>x.path,StringComparer.Ordinal).ToArray());
         var temp = destination + "." + Guid.NewGuid().ToString("N") + ".part";
         try
         {
             using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             using (var archive = new ZipArchive(output, ZipArchiveMode.Create))
-            using (var stream = archive.CreateEntry("modrinth.index.json").Open())
+            {
+                var entry=archive.CreateEntry("modrinth.index.json");
+                entry.LastWriteTime=new DateTimeOffset(2000,1,1,0,0,0,TimeSpan.Zero);
+                using var stream=entry.Open();
                 await JsonSerializer.SerializeAsync(stream, manifest, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull }, ct);
+            }
             ct.ThrowIfCancellationRequested();
             File.Move(temp, destination, false);
             return $"Экспортировано дополнений: {items.Count}\n" + destination;

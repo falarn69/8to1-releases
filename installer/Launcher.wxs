@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="8to1 Launcher" Manufacturer="8to1" Version="0.10.1" Language="1049" Codepage="1251"
+  <Package Name="8to1 Launcher" Manufacturer="8to1" Version="0.10.2" Language="1049" Codepage="1251"
            Scope="perUser" UpgradeCode="8DB9D863-6D9E-44A9-B9F0-55E072B3C65A">
     <SummaryInformation Description="8to1 Launcher для Windows" Codepage="1251" />
     <MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия 8to1." />

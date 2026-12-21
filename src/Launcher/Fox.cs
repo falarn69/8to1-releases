@@ -45,23 +45,40 @@ public partial class MainWindow
         var sleep=Text("z Z",16,Brushes.White);Canvas.SetLeft(sleep,905);Canvas.SetTop(sleep,448);sky.Children.Add(sleep);
         bool shown=f.Gifts>0;
         var house=ActionButton(shown?"Подарок":"Домик",FoxHouse,shown);
-        Place(house,1008,485);
-        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(140)};
-        (bool,int,int,bool,int,int)? last=null;
+        Place(house,1008,397);
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(40)};
+                (bool,int,int,bool,int,int,int)? last=null;
+        double x=879;
+        bool right=false;
+        var frames=new Dictionary<(bool,int,int,bool,int,int,int),System.Windows.Media.Imaging.BitmapSource>();
+        var mirror=new ScaleTransform(-1,1);
+        image.RenderTransformOrigin=new Point(.5,.5);
         void Draw(){
             long now=Environment.TickCount64;
             bool happy=now<foxHappy,awake=happy||now-foxActive<25000;
+            double goal=awake?Math.Clamp(System.Windows.Input.Mouse.GetPosition(Page).X-60,cfg.Compact?570:718,1026):879;
+            double distance=goal-x;
+            bool walking=IsActive&&popup==null&&!pet.IsMouseOver&&!house.IsMouseOver&&Math.Abs(distance)>12&&!happy&&!running;
+            if(walking){
+                right=distance>0;x+=Math.Clamp(distance,-6,6);
+                image.RenderTransform=right?mirror:Transform.Identity;
+                pet.Margin=new Thickness(x,438-(now/100%2==0?3:6),0,0);
+            }else if(pet.Margin.Top!=438)pet.Margin=new Thickness(x,438,0,0);
+            Canvas.SetLeft(heart,x+(right?62:36));Canvas.SetLeft(sleep,x+35);
             var point=System.Windows.Input.Mouse.GetPosition(pet);
-            int look=point.X<23?-1:point.X>48?1:0;
+            int look=(point.X<44?-1:point.X>76?1:0)*(right?-1:1);
             int wag=AnimateWorld&&awake?(int)Math.Round(Math.Sin(now/(happy?110d:380d))*(happy?3:2)):0;
             bool blink=awake&&AnimateWorld&&now%4300<180;
             heart.Opacity=happy?1:0;sleep.Opacity=awake?0:1;
             if(happy)Canvas.SetTop(heart,430+(AnimateWorld?Math.Sin(now/180d)*5:0));
 
             if(shown!=(f.Gifts>0)){shown=f.Gifts>0;house.Content=Text(shown?"Подарок":"Домик",16,shown?onAccent:ink);house.Background=shown?accent:surface;}
-            var key=(awake,look,wag,blink,f.Coat,f.Hat);
+            int step=walking?(int)(now/100%4):-1;
+            var key=(awake,look,wag,blink,f.Coat,f.Hat,step);
             if(last==key)return;
-            last=key;image.Source=Camp.Fox(awake,f.Coat,f.Hat,look,wag,blink);
+            last=key;
+            if(!frames.TryGetValue(key,out var frame))frames[key]=frame=Camp.Fox(awake,f.Coat,f.Hat,look,wag,blink,step);
+            image.Source=frame;
         }
         pet.Click+=(_,_)=>{foxActive=Environment.TickCount64;foxHappy=foxActive+1500;Sound(true);Draw();};
         timer.Tick+=(_,_)=>Draw();

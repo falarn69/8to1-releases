@@ -84,7 +84,7 @@ internal static partial class GameEngine
         {
             Timeout = TimeSpan.FromMinutes(3)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.10.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.10.2");
         return client;
     }
     private static string Token(string value)
@@ -224,7 +224,7 @@ internal static partial class GameEngine
 
     public static Task<Process> LaunchAsync(
         string root, Pack pack, MinecraftSession session,
-        IProgress<(string Text, double Percent)> progress, CancellationToken ct)
+        IProgress<(string Text, double Percent)> progress, CancellationToken ct, Invite? invite=null)
     {
         if (session is not { IsValid: true } || string.IsNullOrWhiteSpace(session.Username)
             || !Guid.TryParseExact(session.Uuid, "N", out var uuid) || uuid == Guid.Empty
@@ -243,7 +243,7 @@ internal static partial class GameEngine
         {
             if (!session.IsValid)
                 throw new InvalidOperationException("Сеанс Microsoft завершён. Войди снова.");
-        }, progress, ct);
+        }, progress, ct,invite);
     }
 
     /// <summary>Ник для офлайн-режима: 3–16 символов, латиница, цифры и «_».</summary>
@@ -262,7 +262,7 @@ internal static partial class GameEngine
     /// <summary>Запуск без входа в Microsoft: только локальный ник. На серверах с online-mode такая игра не пустит.</summary>
     public static Task<Process> LaunchOfflineAsync(
         string root, Pack pack, string nickname,
-        IProgress<(string Text, double Percent)> progress, CancellationToken ct)
+        IProgress<(string Text, double Percent)> progress, CancellationToken ct, Invite? invite=null)
     {
         nickname = nickname.Trim();
         if (!IsValidNickname(nickname))
@@ -274,12 +274,12 @@ internal static partial class GameEngine
             Xuid = "",
             UserType = "Mojang",
             AccessToken = "0"
-        }, null, () => { }, progress, ct);
+        }, null, () => { }, progress, ct,invite);
     }
 
     private static async Task<Process> StartAsync(
         string root, Pack pack, Func<MSession> makeSession, string? clientId, Action verify,
-        IProgress<(string Text, double Percent)> progress, CancellationToken ct)
+        IProgress<(string Text, double Percent)> progress, CancellationToken ct, Invite? invite=null)
     {
         var (min, max) = Memory(pack.Args);
         await Gate.WaitAsync(ct).ConfigureAwait(false);
@@ -294,12 +294,13 @@ internal static partial class GameEngine
                 {
                     Session = makeSession(),
                     GameLauncherName = "8to1",
-                    GameLauncherVersion = "0.10.1",
+                    GameLauncherVersion = "0.10.2",
                     MinimumRamMb = min,
                     MaximumRamMb = max
                 };
                 if (clientId != null)
                     options.ClientId = clientId;
+                if(invite!=null){options.ServerIp=invite.Host;options.ServerPort=invite.Port;}
                 var process = launcher.BuildProcess(selected, options);
                 try
                 {

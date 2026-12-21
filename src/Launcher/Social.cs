@@ -13,7 +13,9 @@ internal sealed class Social : IDisposable
     internal record Player(Guid id,string nick,string? login,string friend_code);
     internal record Bond(Guid id,Guid sender,Guid recipient,bool accepted,Guid? blocked_by);
     internal record Pulse(Guid player,DateTimeOffset seen,string activity);
-    internal record Letter(Guid author,string body,DateTimeOffset sent,string? project);
+    internal record Letter(Guid author,string body,DateTimeOffset sent,string? project,Guid id,string? kind);
+    internal record View(Bond[] links,Player[] names,Pulse[] online,Guid? latest);
+    internal async Task<View> Snapshot(Guid chat)=>(await Change("rpc/friend_view",new{chat})).Deserialize<View>()!;
     readonly HttpClient client=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(15)};
     readonly SemaphoreSlim gate=new(1,1);
     readonly string file;
@@ -101,7 +103,7 @@ internal sealed class Social : IDisposable
             if(!data.GetProperty("user").GetProperty("app_metadata").TryGetProperty("friends_login",out var id)||id.GetString()!=login)
                 throw new IOException("Это не аккаунт друзей 8to1.");
             var prior=Me;
-            StoreSession(data);pulseKnown=false;
+            StoreSession(data);
             if(prior==Me&&File.Exists(legacy))File.Delete(legacy);
         }finally{gate.Release();}
         await Sync();
@@ -117,7 +119,7 @@ internal sealed class Social : IDisposable
         try{
             if(Registered){
                 var old=session!;
-                File.Delete(file);session=null;pulseKnown=false;
+                File.Delete(file);session=null;
                 try{
                     await Request("rest/v1/pulses?player=eq."+old.User,HttpMethod.Delete,null,old.Access);
                     await Request("auth/v1/logout?scope=local",HttpMethod.Post,null,old.Access);
@@ -132,22 +134,15 @@ internal sealed class Social : IDisposable
     public async Task<JsonElement> Change(string path,object? body=null,HttpMethod? method=null)
     {
         await gate.WaitAsync();
-        try{await Authenticate(false);return await Request("rest/v1/"+path,method??HttpMethod.Post,body,session!.Access);}
+        string access;
+        try{await Authenticate(false);access=session!.Access;}
         finally{gate.Release();}
+        return await Request("rest/v1/"+path,method??HttpMethod.Post,body,access);
     }
     public async Task<T[]> Read<T>(string path)=>(await Change(path,null,HttpMethod.Get)).Deserialize<T[]>()??[];
-    public async Task Ping(string activity)
-    {
-        var path="pulses?player=eq."+Me;
-        await Change(path,new{activity},HttpMethod.Patch);
-        if(!pulseKnown)
-        {
-            if((await Read<Pulse>(path)).Length==0)await Change("pulses",new{activity});
-            pulseKnown=true;
-        }
-    }
+    public async Task Ping(string activity)=>await Change("rpc/friend_ping",new{label=activity});
     internal static readonly Config Production=new("zqhqdnzqskjmdgienzyr","sb_publishable_FZCxXTYaIYmjYMB8DQGf9A_nGewv6jT");
-    public async Task Hide(){pulseKnown=false;await Change("pulses?player=eq."+Me,null,HttpMethod.Delete);}
-    bool pulseKnown;
+    public async Task Hide(){await Change("pulses?player=eq."+Me,null,HttpMethod.Delete);}
+
     public void Dispose()=>client.Dispose();
 }
