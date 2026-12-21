@@ -6,6 +6,63 @@ namespace LauncherLab;
 
 public partial class MainWindow
 {
+    sealed record LauncherRelease(Version Version,string Url);
+    async Task<LauncherRelease?> FindRelease(CancellationToken token)
+    {
+        var asm=typeof(MainWindow).Assembly;
+        var repo=asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="ReleaseRepository")?.Value??"falarn69/8to1-releases";
+        if(!Regex.IsMatch(repo,@"\A[A-Za-z0-9-]+/[A-Za-z0-9][A-Za-z0-9_.-]*\z"))return null;
+        Version best=new(asm.GetName().Version!.ToString(3));
+        LauncherRelease? result=null;
+        Version? Candidate(string? tag)=>tag!=null&&Regex.IsMatch(tag,@"\Av[0-9]+\.[0-9]+\.[0-9]+\z")&&Version.TryParse(tag[1..],out var ver)&&ver>best?ver:null;
+        string Asset(Version v)=>"8to1-Setup-"+v+"-x64.msi";
+        string Url(Version v)=>"https://github.com/"+repo+"/releases/download/v"+v+"/"+Asset(v);
+        try{
+            using var json=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/"+repo+"/releases?per_page=20",token));
+            foreach(var item in json.RootElement.EnumerateArray()){
+                if(item.GetProperty("draft").GetBoolean()||Candidate(item.GetProperty("tag_name").GetString()) is not Version v)continue;
+                if(!item.GetProperty("assets").EnumerateArray().Any(a=>a.GetProperty("name").GetString()==Asset(v)&&a.GetProperty("state").GetString()=="uploaded"))continue;
+                best=v;result=new(v,Url(v));
+            }
+        }catch when(!token.IsCancellationRequested){
+            var feed=System.Xml.Linq.XDocument.Parse(await http.GetStringAsync("https://github.com/"+repo+"/releases.atom",token));
+            System.Xml.Linq.XNamespace ns="http://www.w3.org/2005/Atom";
+            foreach(var entry in feed.Descendants(ns+"entry")){
+                if(Candidate(entry.Element(ns+"id")?.Value.Split('/').Last()) is not Version v)continue;
+                using var request=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head,Url(v));
+                using var response=await http.SendAsync(request,token);
+                if(response.IsSuccessStatusCode){best=v;result=new(v,Url(v));}
+            }
+        }
+        return result;
+    }
+
+    async void BeforePlay(Action play)
+    {
+        var d=Dialog("Запуск игры",660);
+        var owner=popup;
+        using var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var state=Explain("Проверяем обновления лаунчера…",ink);
+        d.Children.Add(state);
+        void Continue(){
+            if(popup!=owner)return;
+            Dismiss();
+            if(IsLoaded&&!waitingClose&&!running&&!Busy)play();
+        }
+        var buttons=Line(ActionButton("Играть сразу",Continue),Gap(ActionButton("Отмена",Dismiss),8));
+        d.Children.Add(Gap(buttons,0,20));
+        LauncherRelease? latest;
+        try{latest=await FindRelease(cancel.Token).WaitAsync(cancel.Token);}
+        catch{Continue();return;}
+        if(popup!=owner||!IsLoaded||waitingClose)return;
+        if(latest==null){Continue();return;}
+        state.Text="Доступна 8to1 "+latest.Version+". Для обновления скачай MSI, закрой лаунчер и открой установщик.";
+        buttons.Children.Clear();
+        buttons.Children.Add(ActionButton("Скачать "+latest.Version,()=>{Dismiss();Open(latest.Url);},true));
+        buttons.Children.Add(Gap(ActionButton("Играть сейчас",Continue),8));
+        buttons.Children.Add(Gap(ActionButton("Отмена",Dismiss),8));
+    }
+
     void About8to1(bool updates=false)
     {
         var asm=typeof(MainWindow).Assembly;
@@ -32,36 +89,12 @@ public partial class MainWindow
             check.IsEnabled=false;
             try{
                 status.Text="Проверяем выпуски…";
-                using var json=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/"+repo+"/releases?per_page=20"));
-                var best=new Version(version.ToString(3));
-                foreach(var item in json.RootElement.EnumerateArray()){
-                    var tag=item.GetProperty("tag_name").GetString();
-                    if(item.GetProperty("draft").GetBoolean()||tag==null||!Regex.IsMatch(tag,@"^v[0-9]+\.[0-9]+\.[0-9]+$")||!Version.TryParse(tag[1..],out var next)||next<=best)continue;
-                    var name="8to1-Setup-"+next+"-x64.msi";
-                    if(!item.GetProperty("assets").EnumerateArray().Any(a=>a.GetProperty("name").GetString()==name))continue;
-                    download="https://github.com/"+repo+"/releases/download/"+tag+"/"+name;
-                    best=next;
-                }
-                status.Text=download==null?"Обновлений нет.":"Доступна версия "+best+". Скачай MSI через браузер, закрой игру и 8to1 и открой файл. Удалять прежнюю версию не нужно.";
-                if(download!=null)check.Content=Text("Скачать "+best,16,onAccent);
-            }catch{
-                try{
-                    var feed=System.Xml.Linq.XDocument.Parse(await http.GetStringAsync("https://github.com/"+repo+"/releases.atom"));
-                    System.Xml.Linq.XNamespace ns="http://www.w3.org/2005/Atom";
-                    var latest=new Version(version.ToString(3));
-                    foreach(var entry in feed.Descendants(ns+"entry")){
-                        var tag=entry.Element(ns+"id")?.Value.Split('/').Last();
-                        if(tag==null||!Regex.IsMatch(tag,@"^v[0-9]+\.[0-9]+\.[0-9]+$")||!Version.TryParse(tag[1..],out var v)||v<=latest)continue;
-                        var url="https://github.com/"+repo+"/releases/download/"+tag+"/8to1-Setup-"+v+"-x64.msi";
-                        using var request=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head,url);
-                        using var response=await http.SendAsync(request);
-                        if(!response.IsSuccessStatusCode)continue;
-                        latest=v;download=url;break;
-                    }
-                    status.Text=download==null?"Свежих установщиков в ленте нет.":"Доступна версия "+latest+". Скачай MSI, закрой 8to1 и открой файл.";
-                    if(download!=null)check.Content=Text("Скачать "+latest,16,onAccent);
-                }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
-            }
+                using var token=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                var found=await FindRelease(token.Token);
+                download=found?.Url;
+                status.Text=found==null?"Обновлений нет.":"Доступна версия "+found.Version+". Скачай MSI, закрой 8to1 и открой файл.";
+                if(found!=null)check.Content=Text("Скачать "+found.Version,16,onAccent);
+            }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
             finally{check.IsEnabled=true;}
         };
         links.Children.Add(check);

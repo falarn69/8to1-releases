@@ -96,6 +96,18 @@ public partial class MainWindow
                 await ClearPresence();Log("PASS live");return;
             }
 
+            if(Environment.GetCommandLineArgs().Contains("--check104")){
+                cfg=new Pref{Folder=Path.Combine(output,"check104"),Nickname="QA104",Lite=true};Go(0);
+                int calls=0;
+                BeforePlay(()=>calls++);Click("Отмена");await Task.Delay(350);
+                if(calls!=0)throw new Exception("cancel");
+                BeforePlay(()=>calls++);Click("Играть сразу");await Task.Delay(350);
+                if(calls!=1)throw new Exception("skip");
+                BeforePlay(()=>calls++);await Until(()=>calls>1||Locate("Играть сейчас")!=null,9);
+                if(Locate("Играть сейчас")!=null){await Shot("update104");Click("Играть сейчас");Log("prompt");}
+                if(calls!=2)throw new Exception("launch count");
+                Log("PASS check104");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--fox100")){
                 cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true};
                 Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Снежная");Click("Готово");

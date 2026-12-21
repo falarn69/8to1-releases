@@ -126,7 +126,8 @@ public partial class MainWindow
         d.Children.Add(keep);
         d.Children.Add(Gap(Text("Выбор можно изменить в настройках.", 16, muted), 0, 12));
     }
-    void OpenOfficial()
+    void OpenOfficial()=>BeforePlay(StartOfficial);
+    void StartOfficial()
     {
         try
         {
@@ -193,9 +194,10 @@ public partial class MainWindow
         return msg;
     }
 
-    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null)
+    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false)
     {
         if (play && Busy) { Notice("Идёт загрузка","Дождись завершения загрузок перед запуском."); return; }
+        if(play&&!checkedUpdates&&applySkin==null){BeforePlay(()=>RunGame(p,true,null,invite,true));return;}
         if (OfficialMode && play)
         {
             ChooseMode(false);
