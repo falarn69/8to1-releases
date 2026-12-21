@@ -100,6 +100,7 @@ public partial class MainWindow
         links.Children.Add(check);
         links.Children.Add(Gap(ActionButton("Выпуски",()=>Open("https://github.com/"+repo+"/releases")),8));
         links.Children.Add(Gap(ActionButton("Помощь",()=>Open("https://github.com/"+repo+"/issues")),8));
+        links.Children.Add(Gap(ActionButton("Закрыть",Dismiss),8));
         body.Children.Add(Gap(links,0,15));
         if(updates)check.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
     }

@@ -96,6 +96,16 @@ public partial class MainWindow
                 await ClearPresence();Log("PASS live");return;
             }
 
+            if(Environment.GetCommandLineArgs().Contains("--close105")){
+                cfg=new Pref{Folder=Path.Combine(output,"close105"),Nickname="QA105",Lite=true};Go(4);
+                foreach(var title in new[]{"О 8to1","Обновления"}){
+                    Click(title);await Shot(title=="О 8to1"?"about105":"updates105");
+                    Click("Закрыть");
+                    if(popup!=null||!Bar.IsEnabled||!Page.IsEnabled||current!=4)throw new Exception(title);
+                    Log(title+" PASS");
+                }
+                return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--check104")){
                 cfg=new Pref{Folder=Path.Combine(output,"check104"),Nickname="QA104",Lite=true};Go(0);
                 int calls=0;
