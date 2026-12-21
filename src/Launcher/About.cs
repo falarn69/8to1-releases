@@ -44,7 +44,24 @@ public partial class MainWindow
                 }
                 status.Text=download==null?"Обновлений нет.":"Доступна версия "+best+". Скачай MSI через браузер, закрой игру и 8to1 и открой файл. Удалять прежнюю версию не нужно.";
                 if(download!=null)check.Content=Text("Скачать "+best,16,onAccent);
-            }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
+            }catch{
+                try{
+                    var feed=System.Xml.Linq.XDocument.Parse(await http.GetStringAsync("https://github.com/"+repo+"/releases.atom"));
+                    System.Xml.Linq.XNamespace ns="http://www.w3.org/2005/Atom";
+                    var latest=new Version(version.ToString(3));
+                    foreach(var entry in feed.Descendants(ns+"entry")){
+                        var tag=entry.Element(ns+"id")?.Value.Split('/').Last();
+                        if(tag==null||!Regex.IsMatch(tag,@"^v[0-9]+\.[0-9]+\.[0-9]+$")||!Version.TryParse(tag[1..],out var v)||v<=latest)continue;
+                        var url="https://github.com/"+repo+"/releases/download/"+tag+"/8to1-Setup-"+v+"-x64.msi";
+                        using var request=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head,url);
+                        using var response=await http.SendAsync(request);
+                        if(!response.IsSuccessStatusCode)continue;
+                        latest=v;download=url;break;
+                    }
+                    status.Text=download==null?"Свежих установщиков в ленте нет.":"Доступна версия "+latest+". Скачай MSI, закрой 8to1 и открой файл.";
+                    if(download!=null)check.Content=Text("Скачать "+latest,16,onAccent);
+                }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
+            }
             finally{check.IsEnabled=true;}
         };
         links.Children.Add(check);

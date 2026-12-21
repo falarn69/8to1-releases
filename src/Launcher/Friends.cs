@@ -220,7 +220,10 @@ public partial class MainWindow
             if(reset){last=[];messages.Children.Clear();editor.Children.Clear();}
             foreach(var item in links){
                 var label=new StackPanel{Width=246};
-                label.Children.Add(Text(Name(item)));label.Children.Add(Gap(Text(Status(item),16,item.id==selectedFriend?accent:muted),0,5));
+                label.Children.Add(Text(Name(item)));
+                var status=Status(item);
+                var color=status=="Не в сети" ? C(Light?"555555":"B0B0B0") : item.id==selectedFriend?accent:muted;
+                label.Children.Add(Gap(Text(status,16,color),0,5));
                 var button=ButtonFor(label,()=>{
                     if(item.id==selectedFriend)return;
                     selectedFriend=item.id;Draw(true);
