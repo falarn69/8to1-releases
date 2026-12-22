@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 namespace LauncherLab;
 
-internal sealed record Invite(string Host,int Port,string Version)
+internal sealed record Invite(string Host,int Port,string Version,bool Steam=false)
 {
     internal string Address=>Host+":"+Port;
     internal static Invite Parse(string addr,string version)
@@ -31,6 +31,7 @@ public partial class MainWindow
         var pack=cfg.Packs.FirstOrDefault(x=>x.Id==playingPack)??ActivePack;
         if(pack==null){Notice("Приглашение","Выбери сборку или версию игры.");return;}
         var d=Dialog("Пригласить в игру   /   "+friend,750);
+        if(SteamPack(pack))d.Children.Add(Gap(ActionButton("Мой мир через Steam",()=>SteamHost(pack),true),0,0,0,12));
         d.Children.Add(Gap(ActionButton("Мой мир через интернет",()=>PrepareWorld(pack,friend,send),true),0,0,0,12));
         d.Children.Add(Explain("Minecraft "+pack.Version+"   /   "+Loader(pack)+"\n\nДля своего мира нажми кнопку выше. Лаунчер проверит мод у хозяина. Если у тебя уже есть адрес, отправь его ниже. Он сохранится в чате."));
         d.Children.Add(Gap(Text("Домен e4mc или адрес сервера"),0,15));
@@ -48,20 +49,26 @@ public partial class MainWindow
             }catch(IOException e){error.Text=e.Message;}
         },true),Gap(ActionButton("Отмена",Dismiss),8)),0,15));
     }
-    void JoinDialog(string payload){
+    void JoinDialog(string payload,bool acceptSteam=false){
         var parts=payload.Split('\n');
-        if(parts.Length!=2)throw new IOException("Некорректное приглашение.");
-        var invite=Invite.Parse(parts[0],parts[1]);
+        bool steam=parts.Length==3&&parts[2]=="steam-p2p";if(!steam&&parts.Length!=2)throw new IOException("Некорректное приглашение.");
+        var invite=Invite.Parse(parts[0],parts[1]) with {Steam=steam};if(steam&&(invite.Version!="1.12.2"||SteamAddress("[CHAT] World open: "+invite.Address)!=invite.Address))throw new IOException("Неверный адрес Steam.");
+        if(steam&&acceptSteam&&cfg.Packs.Where(SteamPack).ToArray() is [var single]){
+            try{CheckSteamPack(single);}
+            catch(IOException ex){Notice("Steam P2P",ex.Message);return;}
+            JoinAfterExit(single,invite);
+            return;
+        }
         var d=Dialog("Подключиться к игре?");
         d.Children.Add(Text(invite.Address,24,accent));
-        d.Children.Add(Gap(Explain("Minecraft "+invite.Version+". При соединении сервер увидит твой IP. Подключайся только к знакомым серверам. Если игра уже запущена, скопируй адрес в «Сетевая игра»."),0,14));
+        d.Children.Add(Gap(Explain(steam?"Steam P2P · Forge 1.12.2. Запусти Steam. При принятии установим мод с Modrinth и подключимся после запуска. Принимай только приглашения знакомых.":"Minecraft "+invite.Version+". При соединении сервер увидит твой IP. Подключайся только к знакомым серверам. Если игра запущена, сохрани мир и выйди после принятия."),0,14));
         var list=List(d,164);
-        if(!running)foreach(var p in cfg.Packs.Where(p=>p.Version==invite.Version)){
-            list.Children.Add(Gap(ActionButton("Играть   /   "+p.Name+"   /   "+Loader(p),()=>{
-                Dismiss();RunGame(p,true,null,invite);
+        foreach(var p in cfg.Packs.Where(p=>p.Version==invite.Version&&(!steam||SteamPack(p)))){
+            list.Children.Add(Gap(ActionButton((steam?"Принять   /   ":"Играть   /   ")+p.Name+"   /   "+Loader(p),()=>{
+                JoinAfterExit(p,invite);
             },true),0,8));
         }
-        if(!running&&list.Children.Count==0)list.Children.Add(Gap(Explain("Сначала установи эту версию или сборку друга."),0,14));
+        if(list.Children.Count==0)list.Children.Add(Gap(Explain("Сначала установи эту версию или сборку друга."),0,14));
         d.Children.Add(Line(ActionButton("Скопировать адрес",()=>{
             try{Clipboard.SetText(invite.Address);Dismiss();Notify("Адрес скопирован",invite.Address);}
             catch{Notify("Адрес сервера",invite.Address);}
@@ -91,7 +98,7 @@ public partial class MainWindow
         var page=generation;var peer=selectedFriend;
         var payload=(await api.Read<Attachment>("letters?select=attachment&id=eq."+letter.id)).Single().attachment;
         if(page!=generation||peer!=selectedFriend)return;
-        if(letter.kind=="join"){JoinDialog(payload);return;}
+        if(letter.kind=="join"){JoinDialog(payload,letter.body==SteamTitle&&letter.author!=api.Me);return;}
         var bytes=Convert.FromBase64String(payload);
         var spec=InspectShare(bytes);
         var digest=Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes));

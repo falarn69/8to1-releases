@@ -177,7 +177,7 @@ public partial class MainWindow
                 var bubble=new StackPanel{MaxWidth=480};
                 bubble.Children.Add(Text((own?api.Login!:Name(b))+"   "+m.sent.ToLocalTime().ToString("HH:mm"),16,own?accent:muted));
                 bubble.Children.Add(Gap(Explain(m.body,ink),0,4));
-                if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?"Подключиться":"Скачать сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
+                if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?(!own&&m.body==SteamTitle?SteamAccept:"Подключиться"):"Скачать сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
                 if(m.project is {Length:8} project)bubble.Children.Add(Gap(ActionButton("Смотреть в Modrinth",()=>BrowsePacks(project,m.body)),0,6));
                 var card=Box(bubble,10);card.Background=surface;card.HorizontalAlignment=own?HorizontalAlignment.Right:HorizontalAlignment.Left;
                 messages.Children.Add(Gap(card,0,0,12,8));

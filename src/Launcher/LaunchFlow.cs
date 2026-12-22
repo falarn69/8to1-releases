@@ -194,10 +194,10 @@ public partial class MainWindow
         return msg;
     }
 
-    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false,HostPlan? host=null)
+    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false,HostPlan? host=null,bool steamHost=false)
     {
         if (play && Busy) { Notice("Идёт загрузка","Дождись завершения загрузок перед запуском."); return; }
-        if(play&&!checkedUpdates&&applySkin==null){BeforePlay(()=>RunGame(p,true,null,invite,true,host));return;}
+        if(play&&!checkedUpdates&&applySkin==null){BeforePlay(()=>RunGame(p,true,null,invite,true,host,steamHost));return;}
         if (OfficialMode && play)
         {
             ChooseMode(false);
@@ -214,8 +214,8 @@ public partial class MainWindow
         {
             var prompt=Dialog("Применить скин перед запуском?",720);
             prompt.Children.Add(Explain($"В сборке «{p.Name}» выбранный скин для {player} ещё не настроен. Установим CustomSkinLoader с Modrinth и сохраним скин на этом ПК. При несовместимости можно запустить игру без изменений."));
-            prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true,invite,true,host);},true),
-                Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false,invite,true,host);}),10)),0,20));
+            prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true,invite,true,host,steamHost);},true),
+                Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false,invite,true,host,steamHost);}),10)),0,20));
             return;
         }
         SelectPack(p);
@@ -228,6 +228,7 @@ public partial class MainWindow
                 var details = GameEngine.IsHistorical(p.Version) ? " Установлена Vanilla без модов." : " Дополнения доступны в каталоге Modrinth.";
                 return "Сборка «" + p.Name + "» готова." + details + (OfficialMode ? " Для запуска этой сборки выбери режим «Через 8to1»." : "");
             }
+            if(steamHost||invite?.Steam==true)await EnsureSteam(p,progress,ct);
             if(host?.Release is {} release)await InstallTunnel(p,release,progress,ct);
             if(applySkin==true && previewPixels is {} skin)
                 await ApplySkin(p,player,skin,thinArms,progress,ct);
