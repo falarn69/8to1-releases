@@ -22,7 +22,7 @@ internal static class ModInstaller
     })
     {
         Timeout = TimeSpan.FromSeconds(45),
-        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.5 (Modrinth installer)" } }
+        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.8 (Modrinth installer)" } }
     };
 
     // folder is an instance root except for datapacks, where it must be a
@@ -391,6 +391,8 @@ internal static class ModInstaller
                         var matchId=Regex.Match(info.ReadToEnd(),@"(?i)""modid""\s*:\s*""([a-z0-9_.-]{1,100})""");
                         if(matchId.Success)return matchId.Groups[1].Value.ToLowerInvariant();
                     }
+                    if(loader=="forge" && zip.GetEntry("META-INF/services/cpw.mods.modlauncher.api.ITransformationService") is {Length:>0 and <=4096} &&
+                        zip.GetEntry("io/github/lxgaming/mixin/launch/MixinBootstrap.class") is {Length:>0})return "library:mixinbootstrap";
                     var toml = zip.GetEntry(loader == "forge" ? "META-INF/mods.toml" : "META-INF/neoforge.mods.toml");
                     if (toml == null && loader == "neoforge" && Version.TryParse(game, out var mc) && mc < new Version(1, 20, 5))
                         toml = zip.GetEntry("META-INF/mods.toml");

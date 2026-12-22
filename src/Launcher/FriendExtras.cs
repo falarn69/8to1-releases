@@ -26,15 +26,20 @@ internal sealed record Invite(string Host,int Port,string Version)
 public partial class MainWindow
 {
     sealed record Attachment(string attachment);
-    void InviteFriend(Action<string,string,string> send)
+    void InviteFriend(Action<string,string,string> send,string friend="Друг")
     {
         var pack=cfg.Packs.FirstOrDefault(x=>x.Id==playingPack)??ActivePack;
         if(pack==null){Notice("Приглашение","Выбери сборку или версию игры.");return;}
-        var d=Dialog("Пригласить в игру");
-        d.Children.Add(Explain("Minecraft "+pack.Version+"   /   "+Loader(pack)+"\n\nВведи адрес доступного сервера или мира, открытого для локальной сети. Для локального мира нужна общая сеть. Адрес сохранится в чате. Лаунчер сам не открывает порты."));
-        d.Children.Add(Gap(Text("Адрес сервера и порт"),0,15));
+        var d=Dialog("Пригласить в игру   /   "+friend,750);
+        d.Children.Add(Gap(ActionButton("Мой мир через интернет",()=>PrepareWorld(pack,friend,send),true),0,0,0,12));
+        d.Children.Add(Explain("Minecraft "+pack.Version+"   /   "+Loader(pack)+"\n\nДля своего мира нажми кнопку выше. Лаунчер проверит мод у хозяина. Если у тебя уже есть адрес, отправь его ниже. Он сохранится в чате."));
+        d.Children.Add(Gap(Text("Домен e4mc или адрес сервера"),0,15));
         var input=Field("","Сервер");input.MaxLength=260;
         d.Children.Add(Gap(input,0,8));
+        d.Children.Add(Gap(Line(ActionButton("Вставить адрес",()=>{
+            try{var value=Clipboard.GetText().Trim();input.Text=Invite.Parse(value,pack.Version).Address;}
+            catch{Notify("Адрес","Скопируй только домен или адрес с портом.");}
+        }),Gap(ActionButton("Как открыть мир",()=>InternetWorld(pack)),8)),0,10));
         var error=Explain("",accent);d.Children.Add(Gap(error,0,8));
         d.Children.Add(Gap(Line(ActionButton("Пригласить",()=>{
             try{

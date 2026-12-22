@@ -194,10 +194,10 @@ public partial class MainWindow
         return msg;
     }
 
-    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false)
+    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false,HostPlan? host=null)
     {
         if (play && Busy) { Notice("Идёт загрузка","Дождись завершения загрузок перед запуском."); return; }
-        if(play&&!checkedUpdates&&applySkin==null){BeforePlay(()=>RunGame(p,true,null,invite,true));return;}
+        if(play&&!checkedUpdates&&applySkin==null){BeforePlay(()=>RunGame(p,true,null,invite,true,host));return;}
         if (OfficialMode && play)
         {
             ChooseMode(false);
@@ -214,8 +214,8 @@ public partial class MainWindow
         {
             var prompt=Dialog("Применить скин перед запуском?",720);
             prompt.Children.Add(Explain($"В сборке «{p.Name}» выбранный скин для {player} ещё не настроен. Установим CustomSkinLoader с Modrinth и сохраним скин на этом ПК. При несовместимости можно запустить игру без изменений."));
-            prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true,invite);},true),
-                Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false,invite);}),10)),0,20));
+            prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true,invite,true,host);},true),
+                Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false,invite,true,host);}),10)),0,20));
             return;
         }
         SelectPack(p);
@@ -228,12 +228,15 @@ public partial class MainWindow
                 var details = GameEngine.IsHistorical(p.Version) ? " Установлена Vanilla без модов." : " Дополнения доступны в каталоге Modrinth.";
                 return "Сборка «" + p.Name + "» готова." + details + (OfficialMode ? " Для запуска этой сборки выбери режим «Через 8to1»." : "");
             }
+            if(host?.Release is {} release)await InstallTunnel(p,release,progress,ct);
             if(applySkin==true && previewPixels is {} skin)
                 await ApplySkin(p,player,skin,thinArms,progress,ct);
+            gameStartedUtc=DateTime.UtcNow;
             game = auth.Current is { IsValid: true } account
                 ? await GameEngine.LaunchAsync(Library(p), p, account, progress, ct,invite)
                 : await GameEngine.LaunchOfflineAsync(Library(p), p, cfg.Nickname, progress, ct,invite);
             Observe(game, p);
+            if(host!=null&&popup==null)WorldAddress(host);
             return "";
         }, play, play ? null : new DownloadRecord(p.Id,"game",p.Name));
     }
@@ -271,13 +274,16 @@ public partial class MainWindow
             var started = DateTime.UtcNow.AddSeconds(-3);
             playingPack=p.Id;playingVersion=p.Version;SignalPresence();
             StartTracking(p);
+            BeginGameChat();
+            lastGameExit=-1;
             await child.WaitForExitAsync();
+            lastGameExit=child.ExitCode;
             TrackTime(true, child.ExitCode);
             if (child.ExitCode != 0 && IsLoaded && popup == null)
                 Notice("Игра закрылась с кодом " + child.ExitCode, ExitHint(p, started));
         }
         catch (InvalidOperationException) { }
-        finally { if (game == child){ game = null;playingPack=playingVersion=null;SignalPresence();} child.Dispose(); }
+        finally { if (game == child){ StopGameChat();game = null;playingPack=playingVersion=null;SignalPresence();} child.Dispose(); }
     }
 }
 

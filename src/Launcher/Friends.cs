@@ -99,6 +99,8 @@ public partial class MainWindow
             d.Children.Add(Gap(ActionButton("Показывать игру     "+(cfg.ShareActivity?"Да":"Нет"),()=>{
                 cfg.ShareActivity=!cfg.ShareActivity;Save();SignalPresence();Go(13);
             }),0,14));
+            d.Children.Add(Gap(Explain("Чат в игре   /   Оконный режим или без рамки. Esc возвращает в игру."),0,16));
+            d.Children.Add(Gap(Line(ActionButton("Клавиши   "+Shortcut,()=>{cfg.ChatKey=(cfg.ChatKey+1)%4;retryKey=0;Save();SettingsDialog();}),Gap(ActionButton("Уведомления   "+(cfg.ChatAlerts?"Да":"Нет"),()=>{cfg.ChatAlerts=!cfg.ChatAlerts;Save();SettingsDialog();}),8)),0,10));
             d.Children.Add(Gap(Explain("После выхода для входа понадобятся логин и пароль. Друзья и переписка сохранятся."),0,20));
             d.Children.Add(Gap(Line(ActionButton("Выйти",()=>SocialWork(async()=>{
                 await pulseGate.WaitAsync();try{await api.SignOut();}finally{pulseGate.Release();}
@@ -213,7 +215,7 @@ public partial class MainWindow
                 if(list.Children.Count==0)list.Children.Add(Gap(Explain("Создай сборку в разделе «Мои сборки».",ink),0,20));
                 d.Children.Add(ActionButton("Назад",Dismiss));
             }            input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;Send(input.Text);}};
-            editor.Children.Add(Gap(Line(input,Gap(ActionButton("Игра",()=>InviteFriend((body,kind,data)=>SocialWork(()=>Deliver(body,kind,data)))),6),Gap(ActionButton("Сборка",Share),8),Gap(ActionButton("Отправить",()=>Send(input.Text),true),8)),0,8));
+            editor.Children.Add(Gap(Line(input,Gap(ActionButton("Игра",()=>InviteFriend((body,kind,data)=>SocialWork(()=>Deliver(body,kind,data)),Name(b))),6),Gap(ActionButton("Сборка",Share),8),Gap(ActionButton("Отправить",()=>Send(input.Text),true),8)),0,8));
         }
         void Draw(bool reset){
             people.Children.Clear();head.Children.Clear();

@@ -21,11 +21,11 @@ internal static class ContentFiles
     internal static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(60),
-        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.5" } }
+        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.10.8" } }
     };
     internal static bool Allowed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" &&
         u.Host == "cdn.modrinth.com" && u.IsDefaultPort && u.UserInfo.Length == 0 &&
-        Regex.IsMatch(u.AbsolutePath, @"\A/data/[a-zA-Z0-9_-]+/versions/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[^/]+\z");
+        Regex.IsMatch(u.AbsolutePath, @"\A/data/[a-zA-Z0-9_-]+/versions/[a-zA-Z0-9_-](?:[a-zA-Z0-9_.+-]|%2[bB])*/[^/]+\z");
     internal static async Task FetchResumable(ContentFile item,string dest,string cache,Action<int> progress,CancellationToken ct)
     {
         if(item.fileSize is <1 or >Max || !Regex.IsMatch(item.Digest,@"\A[a-f0-9]{128}\z"))throw new InvalidDataException("Проверь данные файла.");

@@ -96,6 +96,74 @@ public partial class MainWindow
                 await ClearPresence();Log("PASS live");return;
             }
 
+            if(Environment.GetCommandLineArgs().Contains("--overlay108")){
+                cfg=new Pref{Folder=Path.Combine(output,"qa108"),Nickname="QA108",Lite=true};Go(0);
+                using var first108=new Social(Social.Production,Path.Combine(output,"first108"));
+                using var other108=new Social(Social.Production,Path.Combine(output,"other108"));
+                if(first108.Me==Guid.Empty)await first108.Guest();
+                if(other108.Me==Guid.Empty)await other108.Guest();
+                Log(first108.Me.ToString());Log(other108.Me.ToString());
+                foreach(var old108 in await first108.Read<Social.Bond>("bonds"))if(old108.recipient==other108.Me)await first108.Change("bonds?id=eq."+old108.id,null,System.Net.Http.HttpMethod.Delete);
+                await first108.Change("bonds",new{recipient=other108.Me});
+                var pair108=(await other108.Read<Social.Bond>("bonds")).Single(x=>x.sender==first108.Me);
+                var url108="bonds?id=eq."+pair108.id;
+                try{
+                    await other108.Change(url108,new{accepted=true},System.Net.Http.HttpMethod.Patch);
+                    await other108.Ping("В игре 1.20.1");
+                    await other108.Change("letters",new{bond=pair108.id,body="Идём в шахту?"});
+                    ShowChat(first108);
+                    await Until(()=>Elements<TextBlock>(chatWindow!).Any(x=>x.Text=="Идём в шахту?"),15);
+                    var box108=Elements<TextBox>(chatWindow!).Single();box108.Text="Да, беру факелы!";
+                    Elements<Button>(chatWindow!).Single(x=>AutomationProperties.GetName(x)=="Отправить").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(()=>Elements<TextBlock>(chatWindow!).Any(x=>x.Text=="Да, беру факелы!"),15);
+                    if((await other108.Read<Social.Letter>("letters?bond=eq."+pair108.id)).Length!=2)throw new Exception("send");
+                    await other108.Change("letters",new{bond=pair108.id,body="Мой мир   /   1.20.1",kind="join",attachment="play.example.org:25565\n1.20.1"});
+                    refreshChat?.Invoke();await Until(()=>Elements<TextBlock>(chatWindow!).Any(x=>x.Text=="Скопировать адрес"),12);
+                    await Task.Delay(250);
+                    var pic=new RenderTargetBitmap(870,500,96,96,PixelFormats.Pbgra32);pic.Render((Visual)chatWindow!.Content);
+                    var png108=new PngBitmapEncoder();png108.Frames.Add(BitmapFrame.Create(pic));using(var stream108=File.Create(Path.Combine(output,"chat108.png")))png108.Save(stream108);
+                    Elements<Button>(chatWindow!).Single(x=>AutomationProperties.GetName(x)=="К игре   /   Esc").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if(chatWindow!=null)throw new Exception("close");Log("PASS chat");
+                }finally{HideChat(false);await other108.Hide();await first108.Change(url108,null,System.Net.Http.HttpMethod.Delete);}
+                return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--world107")){
+                var dir107=Path.Combine(output,"qa107");cfg=new Pref{Folder=dir107,Nickname="QA_Test",Lite=true};Go(0);
+                if(WorldDomain("world: abc-test.e4mc.link")!="abc-test.e4mc.link"||WorldDomain("a.e4mc.link.evil.org")!=null)throw new Exception("domain");
+                foreach(var (loader107,mc107) in new[]{("forge","1.6.4"),("forge","1.7.10"),("forge","1.8.9"),("forge","1.12.2"),("forge","1.16.5"),("fabric","1.16.5"),("fabric","1.20.1"),("vanilla","1.12.2")}){
+                    var key107=Guid.NewGuid().ToString("N");var p107=new Pack("Дом",mc107,Instance(dir107,key107),"",loader107=="fabric",key107,loader107);
+                    Directory.CreateDirectory(p107.Folder);cfg.Packs.Add(p107);SelectPack(p107);
+                    InviteFriend((_,_,_)=>throw new Exception("early send"),"Player");Click("Мой мир через интернет");
+                    await Until(()=>!Elements<TextBlock>(popup!).Any(x=>x.Text.StartsWith("Проверяем совместимость")),25);
+                    Log(loader107+" "+mc107+" "+Elements<TextBlock>(popup!).Last(x=>x.Text.Length>20).Text);
+                    if(mc107=="1.12.2"&&loader107=="forge")await Shot("retro107");
+                    Click("Закрыть");
+                    if(loader107!="vanilla"&&mc107!="1.8.9"&&Environment.GetCommandLineArgs().Contains("--modfiles")){
+                        try{
+                            var rel=(await ModInstaller.Choices(TunnelProject(p107),mc107,loader107,default)).First(x=>x.Channel=="release");
+                            await InstallTunnel(p107,rel.Id,new Progress<(string Text,double Percent)>(),default);
+                            if(TunnelFile(p107)==null)throw new IOException("missing mod");
+                            Log("Installed "+mc107+" files "+ContentFiles.Read(p107.Folder).Count);
+                        }catch(Exception ex){Log("FAIL "+mc107+" "+ex.Message);}
+                    }
+                }
+                Log("DONE world");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--world106")){
+                var dir106=Path.Combine(output,"qa106");
+                cfg=new Pref{Folder=dir106,Nickname="QA_Test",Lite=true};
+                var id106=Guid.NewGuid().ToString("N");var p106=new Pack("Дом","1.20.1",Instance(dir106,id106),"",true,id106,"fabric","0.16.14");
+                Directory.CreateDirectory(p106.Folder);cfg.Packs.Add(p106);SelectPack(p106);Manage(p106);
+                await Shot("pack106");Click("Мир через интернет");
+                await Until(()=>!Elements<TextBlock>(popup!).Any(x=>x.Text.StartsWith("Проверяем совместимость")),26);
+                await Shot("world106");Log(Elements<TextBlock>(popup!).Last(x=>x.Text.Length>20).Text);
+                if(Locate("Установить e4mc")==null)throw new Exception("no release");
+                Click("Закрыть");
+                string? address106=null;InviteFriend((_,_,addr)=>address106=addr);
+                Elements<TextBox>(popup!).Single().Text="example.e4mc.link";Click("Пригласить");
+                if(address106!="example.e4mc.link:25565\n1.20.1")throw new Exception("invite");
+                Log("PASS world");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--close105")){
                 cfg=new Pref{Folder=Path.Combine(output,"close105"),Nickname="QA105",Lite=true};Go(4);
                 foreach(var title in new[]{"О 8to1","Обновления"}){

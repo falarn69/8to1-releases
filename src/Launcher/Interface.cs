@@ -47,6 +47,8 @@ public class Pref
     public Dictionary<string, JsonElement> Stars { get; set; } = new();
     public Dictionary<string, PlayStats> History { get; set; } = new();
     public bool SocialEnabled {get;set;}
+    public int ChatKey {get;set;}
+    public bool ChatAlerts {get;set;}=true;
     public bool ShareActivity {get;set;}
     public int Theme { get; set; } = 4;
     public bool Lite
@@ -215,6 +217,7 @@ public partial class MainWindow : Window
         PreviewKeyDown+=(_,_)=>foxActive=Environment.TickCount64;
         PrepareProfiles();
         InitSocial();
+        Closed+=(_,_)=>StopGameChat();
         RestoreSkin();
         InstallCursor();
         var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
@@ -228,7 +231,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { waitingClose = true; clock.Stop(); TrackTime(); };
 
         auth = new AccountService(cfg.ClientId);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.10.5");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.10.8");
         Palette();
         Closed += (_, _) => { operation?.Cancel(); Quiet(); http.Dispose(); };
         PreviewKeyDown += HistoryKeys;
