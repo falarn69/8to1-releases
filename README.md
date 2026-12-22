@@ -105,3 +105,7 @@ MSI обновляет ранее установленный пакет с те�
 
 Для проверки GitHub Releases можно передать свойство MSBuild `ReleaseRepository` в формате owner/repository.
 Для создания MSI из исходников запустите installer/Build.ps1 в PowerShell 7. Шаблон для обращений находится в .github/ISSUE_TEMPLATE.
+
+## Лицензия
+
+Исходный код 8to1 распространяется по [GNU General Public License версии 3](LICENSE) (GPL-3.0-only). Сторонние библиотеки, шрифты и другие сторонние материалы сохраняют свои лицензии. См. [уведомления о компонентах](src/Launcher/ThirdParty.txt).
