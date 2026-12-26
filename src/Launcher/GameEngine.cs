@@ -84,7 +84,7 @@ internal static partial class GameEngine
         {
             Timeout = TimeSpan.FromMinutes(3)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.10.8");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.12.1");
         return client;
     }
     private static string Token(string value)
@@ -294,7 +294,7 @@ internal static partial class GameEngine
                 {
                     Session = makeSession(),
                     GameLauncherName = "8to1",
-                    GameLauncherVersion = "0.10.8",
+                    GameLauncherVersion = "0.12.1",
                     MinimumRamMb = min,
                     MaximumRamMb = max
                 };
@@ -310,6 +310,7 @@ internal static partial class GameEngine
                     process.StartInfo.RedirectStandardError = false;
                     ct.ThrowIfCancellationRequested();
                     verify();
+                    WorldBridge.Prepare(process.StartInfo,pack);
                     if (!process.Start())
                         throw new InvalidOperationException("Не удалось запустить Java.");
                     return process;

@@ -31,6 +31,7 @@ public partial class MainWindow
 
     async void InternetWorld(Pack pack)
     {
+        
         var body=Dialog("Мир через интернет",764);
         var owner=popup;
         body.Children.Add(Text(pack.Version+"   /   "+Loader(pack)+"   /   "+TunnelName(pack),16,accent));

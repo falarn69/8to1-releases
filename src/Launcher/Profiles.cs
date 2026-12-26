@@ -161,7 +161,7 @@ public partial class MainWindow
         actions.Children.Add(Gap(ActionButton("Папка", () => OpenFolder(p)), 8));
         if (ready)
             actions.Children.Add(Gap(ActionButton("Проверить файлы", () => RunGame(p, false)), 8));
-        actions.Children.Add(Gap(ActionButton("Мир через интернет",()=>InternetWorld(p)),8));
+        actions.Children.Add(Gap(ActionButton("С другом",()=>Together(p)),8));
         header.Children.Add(actions);
         s.Children.Add(Box(header, 20));
         if (historical)

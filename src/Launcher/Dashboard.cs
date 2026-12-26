@@ -46,7 +46,7 @@ public partial class MainWindow
             if (!small) content.Children.Add(Gap(Text(name, 16, color), 8));
             var b = ButtonFor(content, click, name, selected ? accent : Brushes.Transparent);
             b.Style = (Style)FindResource("RailKey");
-            b.Height = 47;
+            b.Height = 43;
             b.HorizontalContentAlignment = small ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             b.Padding = new Thickness(small ? 0 : 8, 0, 0, 0);
             b.ToolTip = name;
@@ -54,6 +54,7 @@ public partial class MainWindow
         }
         void Rule() => rail.Children.Add(Gap(new Border { Background = Light ? C("306280A3") : C("32FFFFFF"), Height = 2 }, 8, 13, 8, 13));
         Row("Главная", "home", () => Go(0), true);
+        Row("Играть с другом", "play", () => PlayTogether());
         Row("Мои сборки", "chest", () => Go(3));
         Row("Версии игры", "grass", () => Go(1));
         Row("Моды и шейдеры", "crystal", () => Go(2));
@@ -103,7 +104,14 @@ public partial class MainWindow
         }, action, accent);
         launch.IsEnabled = !running;
         launch.Height = 64;
-        group.Children.Add(Gap(launch, 0, 12));
+        if(active!=null&&!OfficialMode){
+            var coop=ActionButton("С другом",()=>PlayTogether());
+            coop.Height=64;coop.Width=140;
+            launch.Width=232;
+            if(running)launch.Content=Text("В игре",18,onAccent);
+            else if(!Installed(active))launch.Content=Text("Скачать игру",18,onAccent);
+            group.Children.Add(Gap(Line(launch,Gap(coop,10)),0,12));
+        }else group.Children.Add(Gap(launch,0,12));
         if(active==null && !OfficialMode)
         {
             group.Children.Remove(select);

@@ -54,7 +54,8 @@ public partial class MainWindow
         try{
             if(!cfg.SocialEnabled||social==null||!social.Registered||closingFriends)return;
             if(!connected){await social.Sync();connected=true;}
-            await social.Ping(cfg.ShareActivity&&playingVersion!=null?"В игре "+playingVersion:"");
+            if(cfg.FriendStatus=="Невидимка"){await social.Hide();nextPulse=DateTime.UtcNow.AddSeconds(60);return;}
+            await social.Ping(cfg.FriendStatus!=""?cfg.FriendStatus:cfg.ShareActivity&&playingVersion!=null?"В игре "+playingVersion:"");
             nextPulse=DateTime.UtcNow.AddSeconds(12);
         }finally{pulseGate.Release();}
     }
@@ -79,6 +80,7 @@ public partial class MainWindow
             FriendsLogin(api,page);return;
         }
         if(!cfg.SocialEnabled){cfg.SocialEnabled=true;Save();}
+        if(showGroups){showGroups=false;GroupPage(api);return;}
         Social.Player[] names=[];
         string Code(Guid id)=>names.FirstOrDefault(x=>x.id==id)?.friend_code?.Insert(5,"-")??"…";
         void CopyCode(){
@@ -94,6 +96,12 @@ public partial class MainWindow
         }
         void SettingsDialog(){
             var d=Dialog("Профиль друзей");
+            d.Children.Add(ActionButton("Статус   /   "+(cfg.FriendStatus==""?"Авто":cfg.FriendStatus),()=>{
+                var choose=Dialog("Статус");
+                foreach(var value in new[]{"","Ищу компанию","Можно присоединиться","Не беспокоить","Невидимка"})
+                    choose.Children.Add(Gap(ActionButton(value==""?"Авто":value,()=>{cfg.FriendStatus=value;Save();SignalPresence();Dismiss();Go(13);},value==cfg.FriendStatus),0,6));
+                choose.Children.Add(Gap(ActionButton("Назад",SettingsDialog),0,12));
+            }));
             d.Children.Add(Text(api.Login+"   /   "+Code(api.Me)));
             d.Children.Add(Gap(Explain("Друзьям виден твой статус в сети. Можно также показывать версию запущенной игры. Игровые ники здесь не отображаются."),0,18));
             d.Children.Add(Gap(ActionButton("Показывать игру     "+(cfg.ShareActivity?"Да":"Нет"),()=>{
@@ -104,7 +112,7 @@ public partial class MainWindow
             d.Children.Add(Gap(Explain("После выхода для входа понадобятся логин и пароль. Друзья и переписка сохранятся."),0,20));
             d.Children.Add(Gap(Line(ActionButton("Выйти",()=>SocialWork(async()=>{
                 await pulseGate.WaitAsync();try{await api.SignOut();}finally{pulseGate.Release();}
-                cfg.SocialEnabled=false;Save();connected=false;selectedFriend=default;nextPulse=DateTime.MinValue;
+                directLife?.Cancel();cfg.SocialEnabled=false;Save();connected=false;selectedFriend=default;nextPulse=DateTime.MinValue;
                 if(Here())Go(13);
             })),Gap(ActionButton("Готово",Dismiss,true),10)),0,16));
         }
@@ -128,12 +136,16 @@ public partial class MainWindow
             code.KeyDown+=(_,e)=>{if(e.Key==Key.Enter)Invite();};
             d.Children.Add(Gap(Line(ActionButton("Отправить заявку",Invite,true),Gap(ActionButton("Отмена",Dismiss),8)),0,16));
         }
-        var root=Screen("Друзья",Line(ActionButton(cfg.ShareActivity?"Игра видна":"Игра скрыта",SettingsDialog),Gap(ActionButton("Мой код",CopyCode),8),Gap(ActionButton("Профиль",SettingsDialog),8),Gap(ActionButton("+ Добавить",Add,true),8)));
+        var groups=ActionButton("Группы",OpenGroups,true);
+        long nextGroupCheck=0;
+        var root=Screen("Друзья",Line(groups,Gap(ActionButton("Мой код",CopyCode),8),Gap(ActionButton("Профиль",SettingsDialog),8),Gap(ActionButton("+ Добавить",Add,true),8)));
         var side=new StackPanel{Width=306};
         var chat=new StackPanel{Width=652};
         root.Children.Add(Line(Box(side,20),Gap(Box(chat,20),14)));
         var state=Text("Подключаемся...",16,muted);side.Children.Add(state);
-        var people=List(side,383);
+        var search=Field("","Поиск по друзьям");
+        side.Children.Add(Gap(search,0,8));
+        var people=List(side,328);
         var head=new StackPanel{Height=57};chat.Children.Add(head);
         var messages=List(chat,289);
         var editor=new StackPanel{Height=53};chat.Children.Add(editor);
@@ -159,8 +171,16 @@ public partial class MainWindow
             });
         }
         void ManageFriend(Social.Bond b){
-            var d=Dialog(Name(b));
-            d.Children.Add(Text("Код   "+Code(Peer(b))));
+            var d=Dialog(Name(b),740);
+            long seconds=cfg.TogetherSeconds.GetValueOrDefault(b.id.ToString());
+            d.Children.Add(Explain("Прямое соединение вместе на этом ПК   /   "+(seconds/3600)+" ч "+(seconds/60%60)+" мин",accent));
+            if(seconds>=3600)d.Children.Add(Explain(seconds>=360000?"Достижение   /   Сто часов вместе":"Достижение   /   Первый час вместе"));
+            d.Children.Add(Gap(Line(ActionButton("Снимок",()=>ChooseShot(data=>SocialWork(async()=>{
+                await api.Change("letters",new{bond=b.id,kind="photo",body="Снимок Minecraft",attachment=data});Dismiss();refreshFriends?.Invoke();
+            }))),Gap(ActionButton("Подарок",()=>FoxGift(i=>SocialWork(async()=>{
+                await api.Change("letters",new{bond=b.id,kind="gift",body="Лисья почта   /   "+things[i],attachment=i.ToString()});Dismiss();refreshFriends?.Invoke();
+            }))),8),Gap(ActionButton("Играть",()=>PlayTogether()),8)),0,12,0,12));
+            d.Children.Add(Text("Код   "+Code(Peer(b))));d.Children.Add(Gap(Explain(Status(b),accent),0,8));
             d.Children.Add(Gap(Explain("При удалении переписка исчезнет у обоих. Блокировка скроет чат и запретит новые заявки до разблокировки."),0,14));
             d.Children.Add(Gap(Line(ActionButton("Удалить",()=>Modify(b,"delete")),Gap(ActionButton("Заблокировать",()=>Modify(b,"block")),8),Gap(ActionButton("Назад",Dismiss),8)),0,18));
         }
@@ -177,7 +197,8 @@ public partial class MainWindow
                 var bubble=new StackPanel{MaxWidth=480};
                 bubble.Children.Add(Text((own?api.Login!:Name(b))+"   "+m.sent.ToLocalTime().ToString("HH:mm"),16,own?accent:muted));
                 bubble.Children.Add(Gap(Explain(m.body,ink),0,4));
-                if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?"Подключиться":"Скачать сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
+                if(m.kind is "photo" or "gift")bubble.Children.Add(Gap(ActionButton(m.kind=="photo"?"Открыть снимок":"Посмотреть подарок",()=>SocialWork(()=>AttachmentDialog(api,m))),0,6));
+                if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?(!own&&m.body==SteamTitle?SteamAccept:"Принять"):"Скачать сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
                 if(m.project is {Length:8} project)bubble.Children.Add(Gap(ActionButton("Смотреть в Modrinth",()=>BrowsePacks(project,m.body)),0,6));
                 var card=Box(bubble,10);card.Background=surface;card.HorizontalAlignment=own?HorizontalAlignment.Right:HorizontalAlignment.Left;
                 messages.Children.Add(Gap(card,0,0,12,8));
@@ -220,7 +241,7 @@ public partial class MainWindow
         void Draw(bool reset){
             people.Children.Clear();head.Children.Clear();
             if(reset){last=[];messages.Children.Clear();editor.Children.Clear();}
-            foreach(var item in links){
+            foreach(var item in links.Where(x=>Name(x).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase))){
                 var label=new StackPanel{Width=246};
                 label.Children.Add(Text(Name(item)));
                 var status=Status(item);
@@ -239,7 +260,7 @@ public partial class MainWindow
                 if(reset)messages.Children.Add(Explain("Нажми «Мой код», чтобы увидеть код и передать его другу. Если у тебя уже есть код друга, нажми «+ Добавить»."));
                 return;
             }
-            var title=Type(Name(b),24);title.Width=370;
+            var title=Type(Name(b),24);title.Width=330;
             if(b.blocked_by!=null){head.Children.Add(Line(title,ActionButton("Разблокировать",()=>Modify(b,"delete"))));return;}
             if(!b.accepted){
                 head.Children.Add(title);
@@ -252,7 +273,7 @@ public partial class MainWindow
                 if(incoming)actions.Children.Add(Gap(ActionButton("Заблокировать",()=>Modify(b,"block")),8));
                 messages.Children.Add(Gap(actions,0,16));return;
             }
-            head.Children.Add(Line(title,ActionButton("Управление",()=>ManageFriend(b))));
+            head.Children.Add(Line(title,ActionButton("Профиль и подарки",()=>ManageFriend(b))));
             if(reset)Compose(b);
         }
         async void Update(){
@@ -260,6 +281,14 @@ public partial class MainWindow
             polling=true;
             var focus=selectedFriend;var stamp=revision;
             try{
+                if(Environment.TickCount64>=nextGroupCheck){
+                    nextGroupCheck=Environment.TickCount64+12000;
+                    try{
+                        var counts=await api.Change("rpc/groups12",new{op="index"});
+                        var count=counts.EnumerateArray().Count(x=>x.GetProperty("unread").GetBoolean()||x.GetProperty("role").GetString()=="invite");
+                        groups.Content=Text(count==0?"Группы":"Группы  +"+count,15,onAccent,true);
+                    }catch{}
+                }
                 var view=await api.Snapshot(focus);
                 if(!Here()||revision!=stamp)return;
                 var old=links.FirstOrDefault(b=>b.id==selectedFriend);
@@ -277,6 +306,7 @@ public partial class MainWindow
             }catch{state.Text="Нет связи. Повторяем...";disconnected=true;pulses=[];if(Here())Draw(false);}
             finally{polling=false;}
         }
+        search.TextChanged+=(_,_)=>Draw(false);
         refreshFriends=Update;
         if(DateTime.UtcNow>=nextPulse)SignalPresence();
         Update();

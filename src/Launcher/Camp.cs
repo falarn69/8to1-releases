@@ -98,6 +98,18 @@ internal static class Camp
         H(8, 9, 5, 2, cream);
         H(9, 9, 3, 2, ink);
         H(10, 11, 1, 1, ink);
+        if(hat==4){
+            H(4,2,15,2,0x347351);for(int i=0;i<4;i++){H(5+i*4,1-i%2,3,3,i%2==0?0xff8597u:0xfff0ccu);H(6+i*4,2-i%2,1,1,0xfcb94c);}
+        }
+        if(hat==5){
+            H(3,6,17,1,ink);foreach(int i in new[]{4,12}){H(i,6,7,4,ink);H(i+1,7,5,2,0x275285);H(i+2,7,2,1,0xa8efff);}
+        }
+        if(hat==6){
+            H(3,3,17,2,ink);H(6,0,11,3,0x643a91);H(8,-3,8,3,0x8860c3);H(11,-5,6,2,0xa680ea);H(15,-6,3,2,0xeeb266);H(6,2,11,1,0xf4af51);
+        }
+        if(hat==7){
+            H(4,-3,15,2,ink);H(6,-3,10,1,0x7ef1df);foreach(int i in new[]{2,18}){H(i,-1,2,8,ink);H(i-1,5,4,6,ink);H(i,6,2,4,0x3fc7c4);}
+        }
         if(hat==1){H(4,2,15,3,0x993449);H(6,-1,11,4,0xe44f45);H(8,-3,7,3,0xff7751);H(10,-5,3,3,cream);H(4,4,15,1,cream);}
         if(hat==2){H(17,12,6,2,0x258594);H(19,14,3,3,0x4bdacf);H(20,15,5,2,0x258594);H(18,12,4,1,0x82f0e2);}
         if(hat==3){H(6,1,11,3,0xffad28);foreach(var x in new[]{6,10,14})H(x,-1,3,3,0xffdf53);H(10,1,3,2,0x3bc3cc);}

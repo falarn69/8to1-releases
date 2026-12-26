@@ -7,7 +7,7 @@ if (([xml](Get-Content -Raw -LiteralPath "$PSScriptRoot/Launcher.wxs")).Wix.Pack
 $work = Join-Path $root ("out/" + $version + "-" + [guid]::NewGuid().ToString("N").Substring(0,8))
 $payload = Join-Path $work 'publish'
 New-Item $payload -ItemType Directory -Force | Out-Null
-dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None "-p:ReleaseRepository=$ReleaseRepository" "-p:MinecraftClientId=$MinecraftClientId" -o $payload
+dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None "-p:ReleaseRepository=$ReleaseRepository" "-p:MinecraftClientId=$MinecraftClientId" -o $payload
 if ($LASTEXITCODE) { throw 'Publish failed' }
 Copy-Item "$PSScriptRoot/ThirdParty.txt" $payload -Force
 Copy-Item "$root/README.md" "$payload/README.txt"

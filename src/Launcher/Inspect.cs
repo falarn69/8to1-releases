@@ -40,6 +40,23 @@ public partial class MainWindow
             throw new Exception("Timeout");
         }
         try{
+            if(Environment.GetCommandLineArgs().Contains("--coop110")){
+                var key=Guid.NewGuid().ToString("N");var p110=new Pack("Дом","1.12.2",Instance(output,key),"",false,key,"forge");
+                Directory.CreateDirectory(p110.Folder);cfg.Packs.Add(p110);SelectPack(p110);Go(0);await Shot("home110");Click("Играть с другом");await Shot("modes110");Click("Я создаю мир");await Until(()=>LanSupport.Check(p110.Folder));Dismiss();
+                await LanSupport.Install(p110.Folder,default);
+                await LanSupport.Install(p110.Folder,default);
+                if(!LanSupport.Check(p110.Folder)||Directory.GetFiles(Path.Combine(p110.Folder,"mods")).Length!=1)throw new Exception("Install");
+                var dummy=Path.Combine(p110.Folder,"mods","e4mc-check.jar");File.WriteAllText(dummy,"test");
+                try{LanSupport.Check(p110.Folder);throw new Exception("Missed conflict");}catch(IOException){Log("Conflict PASS");}
+                Log("Install PASS");
+                cfg.Packs.Clear();cfg.Folder=output;
+                if(SuggestedWorld()!=null)throw new Exception("Stale profile");
+                var guest110=CreatePairWorld();
+                if(SuggestedWorld()!=guest110)throw new Exception("Selection");
+                await LanSupport.Install(guest110.Folder,default);
+                if(!LanSupport.Check(guest110.Folder)||guest110.Folder==p110.Folder)throw new Exception("Guest install");
+                Log("Guest PASS");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--live102")){
                 var key102=Guid.NewGuid().ToString("N");var dir102=Path.Combine(output,"live102");
                 cfg=new Pref{Folder=dir102,Nickname="QA_Test",Lite=true,ShareActivity=true};
@@ -96,6 +113,44 @@ public partial class MainWindow
                 await ClearPresence();Log("PASS live");return;
             }
 
+            if(Environment.GetCommandLineArgs().Contains("--group120")){
+                using var owner120=new Social(Social.Production,Path.Combine(output,"first120"));
+                using var guest120=new Social(Social.Production,Path.Combine(output,"second120"));
+                if(owner120.Me==Guid.Empty)await owner120.Guest();
+                if(guest120.Me==Guid.Empty)await guest120.Guest();
+                Log(owner120.Me.ToString());Log(guest120.Me.ToString());
+                await owner120.Change("bonds",new{recipient=guest120.Me});
+                var pair120=(await guest120.Read<Social.Bond>("bonds")).Single(x=>x.sender==owner120.Me);
+                var url120="bonds?id=eq."+pair120.id;
+                var r=(await owner120.Change("rpc/groups12",new{op="create",v="Лисья нора",extra="crystal"})).GetGuid();
+                try{
+                    await guest120.Change(url120,new{accepted=true},System.Net.Http.HttpMethod.Patch);
+                    await owner120.Change("rpc/groups12",new{op="invite",r,t=guest120.Me});
+                    await guest120.Change("rpc/groups12",new{op="accept",r});
+                    await guest120.Change("rpc/groups12",new{op="send",r,v="Кто сегодня строит дом?"});
+                    await guest120.Change("rpc/groups12",new{op="ready",r,v="yes"});
+                    social=owner120;current=13;generation++;Dismiss();Page.Children.Clear();GroupPage(owner120);
+                    await Until(()=>Elements<TextBlock>(Root).Any(x=>x.Text=="Кто сегодня строит дом?"),8);
+                    Click("Я готов");
+                    await Until(()=>Elements<TextBlock>(Root).Any(x=>x.Text=="Все готовы!"),8);
+                                        await Shot("group120");
+                    var pack120=new Pack("Лес","1.12.2",Path.Combine(output,"plain120"),"",false,"demo","vanilla");
+                    Directory.CreateDirectory(pack120.Folder);
+                    var base120=await Manifest(pack120);
+                    await guest120.Change("rpc/groups12",new{op="send",r,v="Лес",extra=base120});
+                    var library120=await owner120.Change("rpc/group_library12",new{r});
+                    var shared120=(await owner120.Change("rpc/groups12",new{op="download",r,t=library120[0].GetProperty("id").GetGuid()})).GetString();
+                    if(InspectShare(Convert.FromBase64String(shared120!)).name!="Лес")throw new Exception("Share failed");
+                    await guest120.Change("letters",new{bond=pair120.id,kind="gift",body="Подарок",attachment="2"});
+                    if((await owner120.Read<Social.Letter>("letters?bond=eq."+pair120.id)).Length!=1)throw new Exception("Gift");
+                    Log("PASS GIFT");
+                    Log("PASS GROUP PACK");Click("Участники");await Shot("members120");Log("PASS");
+                }finally{
+                    await owner120.Change("rpc/groups12",new{op="delete",r});
+                    await owner120.Change(url120,null,System.Net.Http.HttpMethod.Delete);
+                }
+                return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--overlay108")){
                 cfg=new Pref{Folder=Path.Combine(output,"qa108"),Nickname="QA108",Lite=true};Go(0);
                 using var first108=new Social(Social.Production,Path.Combine(output,"first108"));
@@ -191,15 +246,20 @@ public partial class MainWindow
                 Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Снежная");Click("Готово");
                 var f=cfg.Fox;
                 if(f.Earn(1799)||!f.Earn(1)||f.Gifts!=1)throw new Exception("timer");
-                f.Earn(10800);Go(0);Click("Подарок");await Shot("gifts");
-                for(int i=7;i>0;i--)Click("Открыть подарок   "+i);
+                f.Earn(19*1800);Go(0);Click("Домик");await Shot("gifts");
+                for(int i=20;i>0;i--)Click("Открыть подарок   "+i);
                 if(f.Finds.Any(x=>x!=1))throw new Exception("collection");
-                Click("Облик");Click("Корона");Click("Домик");await Shot("room");Click("Готово");
+                var legacy=JsonSerializer.Deserialize<FoxSave>(JsonSerializer.Serialize(new{Finds=new[]{1,2,3,4,5,6,7},Hat=3,Room=63,Time=555}))!;
+                if(legacy.Finds.Length!=20||legacy.Finds[6]!=7||legacy.Finds[7]!=0||legacy.Time!=555||legacy.Room!=63||legacy.Hat!=3)throw new Exception("migration");
+                Log("Migration PASS");
+                Click("Интерьер");Click("Дальше");await Shot("decor");Click("Радио");Click("Радио");
+                Click("Облик");Click("Дальше");if(f.Hat!=7)Click("Наушники");await Shot("headset");Click("Находки");await Shot("collection");
+                Click("Облик");if(f.Hat!=3)Click("Корона");Click("Интерьер");await Shot("room");Click("Готово");
                 if(JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Fox.Hat!=3)throw new Exception("save");
                 Go(4);await Shot("settings101");Click("Обновления");await Until(()=>Locate("Проверить обновления")?.IsEnabled==true);await Shot("update");Log(Elements<TextBlock>(popup!).FirstOrDefault(t=>t.Text.Contains("Обновлений"))?.Text??"check update screenshot");Dismiss();Go(0);f.Time=1799;session=new();counted=0;watch.Restart();Click("Домик");
                 await Until(()=>Locate("Открыть подарок   1")!=null,6);
                 await Shot("timer");Click("Открыть подарок   1");Click("Готово");TrackTime(true,0);
-                if(f.Gifts!=0||f.Finds.Sum()!=8)throw new Exception("reward");
+                if(f.Gifts!=0||f.Finds.Sum()!=21)throw new Exception("reward");
                 Log("PASS fox");return;
             }
             if(Environment.GetCommandLineArgs().Contains("--friends98")){
