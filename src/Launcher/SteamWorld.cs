@@ -47,6 +47,8 @@ public partial class MainWindow
     }
     async Task EnsureSteam(Pack p,IProgress<(string Text,double Percent)> progress,CancellationToken ct){
         CheckSteamPack(p);
+        progress.Report(("Проверяем LAN Server Properties",12));
+        await LanSupport.Install(p.Folder,ct);
         var dir=System.IO.Path.Combine(p.Folder,"mods");
         if(Directory.Exists(dir)&&Directory.EnumerateFiles(dir,"multiplayer-*.jar.disabled").Any())
             throw new IOException("Включи Steam P2P Multiplayer в модах сборки.");
@@ -57,9 +59,9 @@ public partial class MainWindow
     }
     void SteamHost(Pack p){
         var d=Dialog("Играть с другом   /   Steam");
-        d.Children.Add(Explain("У обоих игроков должны быть запущены Steam и Forge 1.12.2. Установим Steam P2P Multiplayer с Modrinth. Отключи e4mc в этой сборке.\n\nВ мире нажми Esc → Открыть для сети. Затем Shift + Tab → выбери друга → Пригласить. Любой, кто получит адрес, может зайти. Для закрытия доступа выйди из мира."));
+        d.Children.Add(Explain("У обоих игроков должны быть запущены Steam и Forge 1.12.2. 8to1 установит Steam P2P и LAN Server Properties. Отключи e4mc.\n\nВ мире нажми Esc → Открыть для сети. Выбери Online Mode до открытия мира. В OFF аккаунты не проверяются, ник можно подменить. Приглашай только знакомых через Shift + Tab. Чтобы закрыть доступ, выйди из мира."));
         d.Children.Add(Gap(Line(ActionButton("Установить и играть",()=>{
-            if(running){Notice("Игра запущена","Если мод уже установлен, открой мир для сети и нажми Shift + Tab. Для установки сначала выйди из игры.");return;}
+            if(running){Notice("Игра запущена","Для установки обоих модов выйди из Minecraft и снова нажми «Установить и играть».");return;}
             Dismiss();RunGame(p,true,steamHost:true);
         },true),Gap(ActionButton("Назад",Dismiss),8)),0,16));
     }

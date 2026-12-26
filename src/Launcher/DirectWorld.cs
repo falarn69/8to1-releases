@@ -102,7 +102,7 @@ public partial class MainWindow
         directLife=life;
         var host=secret==null;
         var pid=host?game!.Id:0;
-        try{File.WriteAllText(directLog,"8to1 0.12.1 / "+(host?"Хозяин":"Гость")+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
+        try{File.WriteAllText(directLog,"8to1 0.12.2 / "+(host?"Хозяин":"Гость")+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
         var phase="Проверка дружбы";
         void State(string s){phase=s;DirectStatus(s);}
         try{
