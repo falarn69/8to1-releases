@@ -1,4 +1,4 @@
-<Window x:Class="LauncherLab.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xmlns:ui="clr-namespace:LauncherLab" x:Class="LauncherLab.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="8to1 Launcher" Icon="Assets/portal.ico" Width="1152" Height="648" ResizeMode="CanMinimize" WindowStyle="None" WindowStartupLocation="CenterScreen"
  Background="#101625" UseLayoutRounding="True" FontFamily="./Assets/Type/#EightBit" FontSize="16" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
@@ -13,7 +13,7 @@
       <Border x:Name="Focus" BorderThickness="2"/>
      </Grid>
      <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shine" Property="Background" Value="#388DADE3"/></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shine" Property="Background" Value="{DynamicResource RailHover}"/></Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Highlight}"/></Trigger>
       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shine" Property="Background" Value="#480C1323"/></Trigger>
      </ControlTemplate.Triggers>
@@ -45,19 +45,18 @@
      <ControlTemplate TargetType="Button">
       <Border Background="Transparent">
        <Grid x:Name="Motion" SnapsToDevicePixels="True">
-        <Border Background="{TemplateBinding Background}" CornerRadius="0" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+        <ui:Timber Carved="{DynamicResource CarvedPanels}" Face="{TemplateBinding Background}" Tag="{TemplateBinding Tag}" IsHitTestVisible="False"/>
+        <Border CornerRadius="0" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
          <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
         </Border>
-        <Border BorderBrush="#35FFFFFF" BorderThickness="2,2,0,0" IsHitTestVisible="False"/>
-        <Border BorderBrush="#3B030811" BorderThickness="0,0,2,4" IsHitTestVisible="False"/>
         <Border x:Name="Glow" Background="Transparent" CornerRadius="0" IsHitTestVisible="False"/>
        </Grid>
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True">
         <Setter TargetName="Glow" Property="BorderThickness" Value="2"/><Setter TargetName="Glow" Property="BorderBrush" Value="{DynamicResource Highlight}"/>
-        <Setter TargetName="Motion" Property="RenderTransform"><Setter.Value><TranslateTransform Y="-2"/></Setter.Value></Setter>
-        <Setter TargetName="Glow" Property="Background" Value="#12FFFFFF"/>
+        <Setter TargetName="Motion" Property="RenderTransform"><Setter.Value><TranslateTransform Y="-1"/></Setter.Value></Setter>
+        <Setter TargetName="Glow" Property="Background" Value="#19FFFFFF"/>
        </Trigger>
        <Trigger Property="IsPressed" Value="True">
         <Setter TargetName="Motion" Property="RenderTransform"><Setter.Value><TranslateTransform Y="2"/></Setter.Value></Setter>

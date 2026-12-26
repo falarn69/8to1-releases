@@ -10,9 +10,10 @@ public partial class MainWindow
 {
     CancellationTokenSource? directLife;
     string directState="";
+    int pendingGuestPort;
     Action<string>? directDisplay;
     const string DirectPrefix="8to1-direct-v1";
-    const string DirectHelp="Тест использует Supabase и STUN Google / Cloudflare.\n1. У обоих должна быть одна версия игры и совместимые моды. Хозяин открывает мир для сети. Отключите Steam P2P и e4mc для этой сборки.\n2. Разрешите 8to1 в брандмауэре для доверенной сети. Не отключайте защиту. Попробуйте без VPN или через другую сеть.\n3. Если UDP блокируется или NAT не пропускает соединение, выберите Steam на обоих ПК.\n4. Invalid session — ошибка входа Minecraft. Проверьте игровой аккаунт. Смена сети её не исправит.";
+    const string DirectHelp="Тест использует Supabase и STUN Google / Cloudflare.\n1. У обоих должна быть одна версия игры и совместимые моды. Если мир не открылся автоматически, открой его через Esc. Отключите Steam P2P и e4mc для этой сборки.\n2. Разрешите 8to1 в брандмауэре для доверенной сети. Не отключайте защиту. Попробуйте без VPN или через другую сеть.\n3. Если UDP блокируется или NAT не пропускает соединение, для Forge 1.12.2 доступен Steam.\n4. Invalid session — ошибка входа Minecraft. Проверьте игровой аккаунт. Смена сети её не исправит.";
     static readonly string directLog=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"8to1","direct-last.txt");
     void DirectStatus(string value){
         directState=value;directDisplay?.Invoke(value);
@@ -28,6 +29,14 @@ public partial class MainWindow
         var label=Explain(directState.Length==0?"Нет активной связи":directState,accent);
         d.Children.Add(label);
         d.Children.Add(Gap(Explain(DirectHelp),0,12));
+        if(pendingGuestPort>0){
+            string address="127.0.0.1:"+pendingGuestPort;
+            d.Children.Add(Gap(Explain("Если игра осталась в меню, заверши первоначальную настройку. Затем открой «Сетевая игра» → «Прямое подключение» и вставь "+address+". Адрес действует только на этом компьютере до конца приглашения."),0,10));
+            d.Children.Add(Gap(ActionButton("Скопировать адрес",()=>{
+                if(pendingGuestPort==0||address!="127.0.0.1:"+pendingGuestPort){label.Text="Приглашение завершено";return;}
+                try{Clipboard.SetText(address);label.Text="Адрес скопирован";}catch{label.Text=address;}
+            }),0,8));
+        }
         var row=Line(ActionButton("Закрыть",Dismiss));
         if(directLife==null){
             var probe=ActionButton("Тест сети",()=>{});
@@ -62,7 +71,13 @@ public partial class MainWindow
             DirectConnect(pack,api,bond,null);return;
         }
         var d=Dialog("Напрямую   /   "+friend,760);
-        d.Children.Add(Explain("Только для знакомых. Друг увидит твой IP. Для поиска маршрута используются STUN Google и Cloudflare. Адреса не пишутся в чат. Приглашение действует 3 минуты для одного соединения.\n\nОткрой мир для сети. В локальной сети мир также виден. Используй доверенную сеть. Отключи e4mc и Steam P2P. Проверка сессии Minecraft сохраняется."));
+        if(WorldBridge.Supports(pack)&&!WorldBridge.Active(game)){
+            d.Children.Add(Explain("В этом запуске нет 8to1 Invite. Для автоматического открытия мира нужно один раз перезапустить сборку. Можно также открыть мир через Esc и отправить приглашение вручную."));
+            d.Children.Add(Gap(ActionButton("Подготовить после выхода из игры",()=>JoinAfterExit(pack,null),true),0,12,0,14));
+        }
+        if(WorldBridge.Supports(pack)&&WorldBridge.Active(game))
+            d.Children.Add(Explain("При подключении друга 8to1 откроет твой одиночный мир для локальной сети. Друг увидит твой IP. Проверка сессии Minecraft сохраняется. Чтобы закрыть доступ, выйди из мира. Приглашай только знакомых."));
+        else d.Children.Add(Explain("Только для знакомых. Друг увидит твой IP. Для поиска маршрута используются STUN Google и Cloudflare. Адреса не пишутся в чат. Приглашение действует 3 минуты для одного соединения.\n\nОткрой мир для сети. В локальной сети мир также виден. Используй доверенную сеть. Отключи e4mc и Steam P2P. Проверка сессии Minecraft сохраняется."));
         d.Children.Add(Gap(Line(ActionButton("Пригласить напрямую",()=>{
             Dismiss();
             if(running&&playingPack==pack.Id&&api==social)DirectConnect(pack,api,bond,null);
@@ -78,6 +93,8 @@ public partial class MainWindow
         d.Children.Add(Explain("Minecraft "+fields[1]+"   /   "+fields[2]+"\nДруг увидит твой IP. Поиск маршрута через STUN Google и Cloudflare. Принимай только приглашения знакомых. Проверка входа Minecraft сохраняется."));
         if(fields[1]=="1.12.2"&&fields[2]=="forge")
             d.Children.Add(Gap(Explain("Нажми «Принять». Проверим LAN Server Properties 1.0, при необходимости скачаем его с CurseForge и запустим игру.",accent),0,12));
+        if(DirectPack(fields[1],fields[2])&&!(fields[1]=="1.12.2"&&fields[2]=="forge"))
+            d.Children.Add(Explain("Установим моды для сети. Остальные моды сборки должны совпадать у обоих игроков."));
         var list=List(d,164);
         if(fields[1]=="1.12.2"&&fields[2]=="forge"){
             var recommended=SuggestedWorld();
@@ -93,6 +110,12 @@ public partial class MainWindow
                 JoinAfterExit(p,new Invite("127.0.0.1",0,p.Version){DirectSecret=fields[3],DirectBond=bond});
             },true),0,8));
         }
+        if(list.Children.Count==0&&DirectPack(fields[1],fields[2]))list.Children.Add(ActionButton("Создать сборку и подключиться",()=>{
+                try{
+                    var p=NewDirectPack(fields[1],fields[2]);
+                    JoinAfterExit(p,new Invite("127.0.0.1",0,p.Version){DirectSecret=fields[3],DirectBond=bond});
+                }catch(Exception e){Notice("Сборка",SafeMessage(e));}
+            },true));
         if(list.Children.Count==0)list.Children.Add(Explain("Сначала установи такую же версию и загрузчик, как у друга."));
         d.Children.Add(ActionButton("Закрыть",Dismiss));
     }
@@ -102,7 +125,7 @@ public partial class MainWindow
         directLife=life;
         var host=secret==null;
         var pid=host?game!.Id:0;
-        try{File.WriteAllText(directLog,"8to1 0.12.2 / "+(host?"Хозяин":"Гость")+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
+        try{File.WriteAllText(directLog,"8to1 0.12.8 / "+(host?"Хозяин":"Гость")+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
         var phase="Проверка дружбы";
         void State(string s){phase=s;DirectStatus(s);}
         try{
@@ -116,19 +139,19 @@ public partial class MainWindow
                 ct.ThrowIfCancellationRequested();
             }
             await CheckBond();
-            if(!host&&SteamPack(pack)){
-                State("Проверка LAN Server Properties");
-                if(popup==null)Notify("Готовим сборку","Проверяем LAN Server Properties 1.0");
+            if(!host&&(WorldBridge.Supports(pack)||ModernLan(pack.Version,pack.Kind))){
+                State("Проверка LAN и 8to1 Invite");
+                if(popup==null)Notify("Готовим сборку","Проверяем мод для сети");
                 ValidateFolder(pack);
-                timeout.CancelAfter(35000);
-                await LanSupport.Install(pack.Folder,ct);
+                timeout.CancelAfter(90000);
+                await PrepareLan(pack,ct);
                 timeout.CancelAfter(15000);
             }
             int port=0;
             if(host){
                 State("Проверка порта мира");
-                if(!SteamPack(pack))port=WorldPort.Find(pack.Folder,pid,gameStartedUtc);
-                if(!SteamPack(pack)&&port==0){State("Открой мир для сети и повтори приглашение");throw new IOException();}
+                if(!SteamPack(pack)&&!(WorldBridge.Supports(pack)&&WorldBridge.Active(game)))port=WorldPort.Find(pack.Folder,pid,gameStartedUtc);
+                if(!SteamPack(pack)&&port==0&&!(WorldBridge.Supports(pack)&&WorldBridge.Active(game))){State("Открой мир для сети и повтори приглашение");throw new IOException();}
                 var mods=System.IO.Path.Combine(pack.Folder,"mods");
                 if(Directory.Exists(mods)&&Directory.EnumerateFiles(mods,"*.jar").Any(f=>System.IO.Path.GetFileName(f).StartsWith("e4mc",StringComparison.OrdinalIgnoreCase)||System.IO.Path.GetFileName(f).StartsWith("multiplayer-",StringComparison.OrdinalIgnoreCase))){
                     State("Отключи e4mc и Steam P2P перед прямой игрой");throw new IOException();
@@ -158,7 +181,7 @@ public partial class MainWindow
                     pipe.Answer(await signal.Wait("answer",ct));
                 }else{
                     State("Ожидание ответа хозяина");
-                    timeout.CancelAfter(35000);
+                    timeout.CancelAfter(90000);
                     await signal.Send("ready","",ct);
                     var offer=await signal.Wait("offer",ct);
                     State("Поиск маршрута");
@@ -176,6 +199,15 @@ public partial class MainWindow
             if(host){
                 await pipe.WaitClient(ct);
                 await CheckBond();
+                if(port==0&&WorldBridge.Supports(pack)&&running&&game?.Id==pid){
+                    State("Открываем мир для друга");
+                    try{port=await WorldBridge.Open(game,ct);}
+                    catch(IOException ex) when(!ct.IsCancellationRequested){
+                        port=WorldPort.Find(pack.Folder,pid,gameStartedUtc);
+                        if(port==0){State(ex.Message);throw;}
+                    }
+
+                }
                 if(!running||game?.Id!=pid||!WorldPort.Owned(pid,port))throw new IOException();
                 State("Подключение к открытому миру");
                 await socket.ConnectAsync(IPAddress.Loopback,port,ct);
@@ -187,9 +219,10 @@ public partial class MainWindow
                 var localPort=((IPEndPoint)listener.LocalEndpoint).Port;
                 if(running||Busy||!cfg.Packs.Contains(pack))throw new IOException();
                 RunGame(pack,true,null,new Invite("127.0.0.1",localPort,pack.Version));
-                State("Ожидание входа Minecraft");
+                pendingGuestPort=localPort;
+                State("Ждём Minecraft. Если открылось меню, нажми «Напрямую» ещё раз для подсказки.");
                 using var client=await LoginListener.Accept(listener,ct);
-                listener.Stop();
+                pendingGuestPort=0;listener.Stop();
                 if(!running||playingPack!=pack.Id)throw new IOException();
                 await pipe.ClientReady(ct);
                 client.NoDelay=true;
@@ -203,6 +236,6 @@ public partial class MainWindow
                 if(phase.Length>42&&chatWindow==null&&running)Notice("Игра с другом",phase);else if(chatWindow==null&&running)Toast("Напрямую",phase);
                 else if(!running&&popup==null)Notice("Напрямую   /   "+phase,error is IOException&&phase.StartsWith("Проверка LAN")?error.Message:DirectHelp);
             }
-        }finally{directLife=null;}
+        }finally{pendingGuestPort=0;directLife=null;}
     }
 }

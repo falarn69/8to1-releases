@@ -30,7 +30,7 @@ internal static class WorldPort
     }
     public static int Find(string folder,int pid,DateTime since){
         string path=Path.Combine(folder,"logs","latest.log");
-        if(File.GetLastWriteTimeUtc(path)<since)return 0;
+        if(!File.Exists(path)||File.GetLastWriteTimeUtc(path)<since)return 0;
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
         stream.Position=Math.Max(0,stream.Length-524288);
         using var reader=new StreamReader(stream);

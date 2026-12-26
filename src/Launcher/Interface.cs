@@ -52,6 +52,12 @@ public class Pref
     public Dictionary<string,long> TogetherSeconds {get;set;}=new();
     public string FriendStatus {get;set;}="";
     public bool ShareActivity {get;set;}
+    public string SkyEffect {get;set;}="Нет";
+    public bool MyClick {get;set;}
+    public bool MyConfirm {get;set;}
+    public string? ClickName {get;set;}
+    public string? ConfirmName {get;set;}
+    public bool Carved {get;set;}=true;
     public int Theme { get; set; } = 4;
     public bool Lite
     {
@@ -81,11 +87,11 @@ public partial class MainWindow : Window
     readonly string file = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "8to1", "settings.json");
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(18) };
     readonly string[] themes = {
-        "Светлая E9EFF4 FFFFFF 132D3F 435C71 D8E6EF 64D8BC",
-        "Зелёная 0D211E 17332E F3FFF4 B0D3C3 244D43 A5E78D",
-        "Голубая E1F0FC FBFDFF 102E4D 385978 CDE4F8 68C6FF",
-        "Коричневая 251B1B 3A2927 FFF7E8 E7C9B6 543D37 FFB679",
-        "Тёмная 101522 1B2335 F5F8FF BCC9DD 2A364F FFA459" };
+        "Светлая EAECE7 FFFDF5 233838 455E5D E3E9DA 7BD7BA",
+        "Зелёная 10211E 18332C F4FFE9 BAD5BD 305345 B5E884",
+        "Голубая DEECF8 F5FBFF 142D4B 385671 C8E0F5 72CCFF",
+        "Коричневая 24191F 39252B FFF0D7 E6C5B3 603A36 FFC578",
+        "Тёмная 0F1424 192238 F5F7FF C3CEE6 303F60 FFAC63" };
     readonly string[] names = { "Главная", "Версии", "Моды", "Мои сборки", "Настройки" };
     readonly string[] soundKeys = { "", "wood", "drop", "arcade", "harp" };
     readonly string[] soundNames = { "Тишина", "Дерево", "Капля", "Аркада", "Арфа" };
@@ -112,6 +118,8 @@ public partial class MainWindow : Window
         muted = C(t[4]);
         surface = C(t[5]);
         accent = C(t[6]);
+        Resources["CarvedPanels"]=cfg.Carved;
+        Resources["RailHover"]=Light?C("23678599"):C("1EFFFFFF");
         Root.Background = bg;
         Resources["Highlight"] = accent;
         Resources["KeyLine"] = edge;
@@ -144,6 +152,15 @@ public partial class MainWindow : Window
     byte[] Wave(bool confirm)
     {
 
+        if(confirm?cfg.MyConfirm:cfg.MyClick){
+            string custom=confirm?"my-confirm":"my-click";
+            try{
+                if(!clips.TryGetValue(custom,out var data))clips[custom]=data=ReadClick(ClickFile(confirm));
+                return VolumeWave(data);
+            }catch(Exception e)when(e is IOException or InvalidDataException or UnauthorizedAccessException){
+                if(confirm)cfg.MyConfirm=false;else cfg.MyClick=false;
+            }
+        }
         string key = soundKeys[cfg.Tone] + (confirm ? "-confirm" : "-nav");
         if (!clips.TryGetValue(key, out var clip))
         {
@@ -152,7 +169,9 @@ public partial class MainWindow : Window
             stream.CopyTo(buffer);
             clips[key] = clip = buffer.ToArray();
         }
-        // The embedded synth clips are mono PCM16 with a 44-byte WAV header.
+        return VolumeWave(clip);
+    }
+    byte[] VolumeWave(byte[] clip){
         byte[] wav = (byte[])clip.Clone();
         for (int i = 44; i < wav.Length; i += 2)
         {
@@ -233,7 +252,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { waitingClose = true; clock.Stop(); TrackTime(); };
 
         auth = new AccountService(cfg.ClientId);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.12.2");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.12.8");
         Palette();
         Closed += (_, _) => { operation?.Cancel(); Quiet(); http.Dispose(); };
         PreviewKeyDown += HistoryKeys;
@@ -270,7 +289,7 @@ public partial class MainWindow : Window
         Text = text,
         FontSize = Math.Max(16, Math.Round(size / 8) * 8),
         FontFamily = display,
-        Foreground = color ?? ink,
+        Foreground = Light && ReferenceEquals(color,accent) ? (cfg.Theme==0?C("10604F"):C("15558C")) : color ?? ink,
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis
     };

@@ -56,10 +56,11 @@ public partial class MainWindow
         d.Children.Add(Text(pack.Name+"   /   "+pack.Version+"   /   "+Loader(pack),16,accent));
         d.Children.Add(Gap(Explain("Создаёшь мир? Выбери способ связи. Если тебя пригласили, открой чат друга и прими приглашение."),0,12));
         var modes=Line(ActionButton("Напрямую",()=>DirectSetup(pack),true));
-        if(SteamPack(pack))modes.Children.Add(Gap(ActionButton("Через Steam",()=>SteamHost(pack)),8));
+        if(HasSteam(pack))modes.Children.Add(Gap(ActionButton("Через Steam",()=>SteamHost(pack)),8));
+        if(!running)modes.Children.Add(Gap(ActionButton("Выбор сборки",PickWorldPack),8));
         modes.Children.Add(Gap(ActionButton("Другие способы",()=>InternetWorld(pack)),8));
         d.Children.Add(Gap(modes,0,14));
-        d.Children.Add(Gap(Explain("Напрямую — без Steam, для одного друга. "+(SteamPack(pack)?"Steam можно попробовать, если прямая связь не проходит.":"Потребуются совместимые версии игры.")),0,14));
+        d.Children.Add(Gap(Explain("Напрямую — без Steam, для одного друга. "+(HasSteam(pack)?"Steam можно попробовать, если прямая связь не проходит.":"Потребуются совместимые версии игры.")),0,14));
         d.Children.Add(Gap(Line(ActionButton("Открыть чаты",()=>{Dismiss();Go(13);}),Gap(ActionButton("Тест сети",DirectInfo),8),Gap(ActionButton("Закрыть",Dismiss),8)),0,16));
     }
     void DirectSetup(Pack p){
@@ -71,17 +72,20 @@ public partial class MainWindow
             var t=Explain(line,ink);t.Width=660;
             d.Children.Add(Gap(Line(Text(number,20,accent),Gap(t,16)),0,14));
         }
-        bool forge=SteamPack(p);
-        Step("01",forge?"Проверим LAN Server Properties 1.0. Если мода нет, скачаем его с CurseForge. Друг получит такой же мод при входе.":"Запусти сборку. У друга должна быть такая же версия игры и загрузчик.");
-        Step("02","Зайди в свой мир → Esc → Открыть для сети. "+(forge?"Online Mode проверяет игровые аккаунты. В режиме OFF любой в локальной сети может зайти под чужим ником. ":"")+"Подтверди открытие мира.");
+        bool forge=SteamPack(p),modern=ModernLan(p.Version,p.Kind);
+        Step("01",forge?"Проверим LAN Server Properties 1.0. Если мода нет, скачаем его с CurseForge. Друг получит такой же мод при входе.":modern?"Установим LAN Properties с Modrinth. Друг получит мод при принятии приглашения.":WorldBridge.Supports(p)?"Установим встроенный мод 8to1 Invite. Друг получит его при принятии приглашения.":"Запусти сборку. У друга должна быть такая же версия игры и загрузчик.");
+        Step("02",WorldBridge.Supports(p)?"Зайди в одиночный мир. Когда друг подключится, мир откроется для локальной сети.":"Зайди в свой мир → Esc → Открыть для сети. "+(forge?"Online Mode проверяет игровые аккаунты. В режиме OFF любой в локальной сети может зайти под чужим ником. ":"")+"Подтверди открытие мира.");
         Step("03","Нажми "+Shortcut+" → выбери друга → Напрямую → Пригласить. Друг увидит твой IP. Оставь 8to1 открытым.");
         var state=Explain("Используй доверенную сеть. Отключи e4mc и Steam P2P для этой сборки.",accent);
         d.Children.Add(Gap(state,0,14));
         var start=ActionButton(running?"Перейти к друзьям":"Подготовить и играть",()=>{
+            if(running&&WorldBridge.Supports(p)&&!WorldBridge.Active(game)){JoinAfterExit(p,null);return;}
             if(running){Dismiss();Go(13);return;}
-            Dismiss();RunGame(p,true,lanHost:forge);
+            Dismiss();RunGame(p,true,lanHost:WorldBridge.Supports(p)||modern);
         },true);
-        if(forge){
+        if(running&&playingPack!=p.Id){state.Text="Сначала закрой другую сборку Minecraft.";start.IsEnabled=false;}
+        else if(running&&WorldBridge.Supports(p)&&!WorldBridge.Active(game)){state.Text="Мод заработает после перезапуска сборки.";start.Content=Text("Подготовить после выхода",16,onAccent);}
+        else if(forge){
             try{
                 ValidateFolder(p);
                 bool ok=LanSupport.Check(p.Folder);

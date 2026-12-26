@@ -152,16 +152,25 @@ public partial class MainWindow
                 choose.Children.Add(ActionButton("Отмена",Dismiss));
             },true),Gap(ActionButton("Назад",Dismiss),8)),0,10));
         }
-        const string prefix="Мир Steam  /  Forge 1.12.2  /  ";
+        const string prefix="Мир Steam  /  ";
         void GroupGame(){
             var pack=cfg.Packs.FirstOrDefault(x=>x.Id==playingPack);
             var d=Dialog("Пригласить группу",760);
-            d.Children.Add(Explain("Для всей группы запусти Forge 1.12.2 через Steam P2P и открой мир для сети. Адрес сохранится в истории чата и будет виден новым участникам. Приглашай только знакомых."));
-            string? address=null;
-            try{if(pack!=null&&SteamPack(pack)&&running)address=SteamWorld(pack,gameStartedUtc);}catch(IOException){}
-            if(address!=null){
-                d.Children.Add(Gap(ActionButton("Пригласить всех в мир Steam",()=>Act("send",null,prefix+address),true),0,15));
-            }else d.Children.Add(Gap(Explain("Сейчас открытый мир Steam не найден. Прямой режим рассчитан на одного гостя.",accent),0,15));
+            var hint=Explain("Мир откроется для локальной сети. Адрес сохранится в истории чата и будет виден новым участникам. Приглашай только знакомых.");
+            d.Children.Add(hint);
+            if(pack!=null&&HasSteam(pack)&&running){
+                var owner=popup;
+                var send=ActionButton("Пригласить всех в мир Steam",()=>{},true);
+                send.Click+=async (_,_)=>{
+                    send.IsEnabled=false;
+                    try{
+                        var address=await PublishSteam(pack);
+                        if(popup==owner&&running&&playingPack==pack.Id)Act("send",null,prefix+SteamLabel(pack)+"  /  "+address);
+                    }catch(Exception ex){hint.Text=SafeMessage(ex);}
+                    finally{send.IsEnabled=true;}
+                };
+                d.Children.Add(Gap(send,0,15));
+            }else d.Children.Add(Gap(Explain("Запусти совместимую сборку через Steam P2P.",accent),0,15));
             d.Children.Add(Gap(Line(ActionButton("Выбор режима",()=>PlayTogether()),Gap(ActionButton("Назад",Dismiss),8)),0,15));
         }
         void Options(GroupPost m){
@@ -216,11 +225,15 @@ public partial class MainWindow
                 var button=ButtonFor(box,()=>Options(m),"Сообщение",own?surface:panel);button.Padding=new Thickness(10);
                 feed.Children.Add(Gap(button,0,4));
                 if(!own&&m.body.StartsWith(prefix,StringComparison.Ordinal)&&DateTimeOffset.UtcNow-m.sent<TimeSpan.FromMinutes(10)){
-                    var address=m.body[prefix.Length..];
+                    var details=m.body[prefix.Length..].Split("  /  ");
+                    if(details.Length!=2)continue;
+                    var pair=details[0].Split(' ');
+                    if(pair.Length!=2||!SteamBuilds.ContainsKey((pair[1],pair[0].ToLowerInvariant())))continue;
+                    var address=details[1];
                     if(SteamAddress("[CHAT] World open: "+address)==address)
                         feed.Children.Add(ActionButton("Присоединиться через Steam",()=>{
                             if(DateTimeOffset.UtcNow-m.sent>TimeSpan.FromMinutes(10)){Notice("Мир","Попроси новое приглашение.");return;}
-                            JoinDialog(address+"\n1.12.2\nsteam-p2p");
+                            JoinDialog(address+"\n"+pair[1]+"\nsteam-p2p\n"+pair[0].ToLowerInvariant());
                         },true));
                 }
                 if(m.shared)feed.Children.Add(ActionButton("Открыть сборку",()=>Act("download",m.id)));

@@ -28,7 +28,7 @@ public partial class MainWindow
     }
 
     void PlayTogether(Pack? choice=null){
-        var pack=running?cfg.Packs.FirstOrDefault(x=>x.Id==playingPack):choice??SuggestedWorld();
+        var pack=running?cfg.Packs.FirstOrDefault(x=>x.Id==playingPack):choice??cfg.Packs.FirstOrDefault(x=>x.Id==cfg.Active)??SuggestedWorld();
         if(pack!=null&&!SteamPack(pack)){Together(pack);return;}
         var d=Dialog("Играть с другом",800);
         var ready=pack!=null&&PairRank(pack)==2;
@@ -63,15 +63,29 @@ public partial class MainWindow
         };
         d.Children.Add(Gap(Line(host,Gap(ActionButton("Меня пригласили",()=>{Dismiss();Go(13);}),8)),0,14));
         d.Children.Add(Gap(Explain("Уже есть приглашение? Открой чат друга и нажми «Принять». Друг увидит твой IP. Используй доверенную сеть.",muted),0,14));
-        var row=Line(ActionButton("Выбор сборки",()=>{
-            var picker=Dialog("Выбери сборку",740);
-            var list=List(picker,268);
-            foreach(var p in cfg.Packs)list.Children.Add(Gap(ActionButton(p.Name+"   /   "+p.Version+"   /   "+Loader(p),()=>PlayTogether(p)),0,6));
-            picker.Children.Add(ActionButton("Назад",()=>PlayTogether()));
-        }));
+        var row=Line(ActionButton("Выбор сборки",PickWorldPack));
         row.Children.Add(Gap(ActionButton("Steam",()=>{try{SteamHost(pack??CreatePairWorld());}catch(Exception e){state.Text=SafeMessage(e);}}),8));
         row.Children.Add(Gap(ActionButton("Тест сети",DirectInfo),8));
         row.Children.Add(Gap(ActionButton("Закрыть",Dismiss),8));
         d.Children.Add(Gap(row,0,16));
+    }
+    void PickWorldPack(){
+            var picker=Dialog("Выбери сборку",740);
+            if(!running)picker.Children.Add(Gap(ActionButton("Вместе   /   Fabric 26.4.1",()=>{
+                try{
+                    var selected=cfg.Packs.FirstOrDefault(WorldBridge.Fabric)??NewDirectPack("26.4.1","fabric");
+                    SelectPack(selected);DirectSetup(selected);
+                }catch(Exception e){Notice("Сборка",SafeMessage(e));}
+            },true),0,8));
+            var list=List(picker,268);
+            foreach(var p in cfg.Packs)list.Children.Add(Gap(ActionButton(p.Name+"   /   "+p.Version+"   /   "+Loader(p),()=>PlayTogether(p)),0,6));
+            picker.Children.Add(ActionButton("Назад",()=>PlayTogether()));
+    }
+    Pack NewDirectPack(string version,string loader){
+        if(!DirectPack(version,loader))throw new IOException("Версия не поддерживается.");
+        var id=Guid.NewGuid().ToString("N");
+        var pack=new Pack("Вместе "+version+" "+id[..4],version,Instance(cfg.Folder,id),"",false,id,loader);
+        ValidateFolder(pack);Directory.CreateDirectory(pack.Folder);
+        cfg.Packs.Add(pack);SelectPack(pack);Save();return pack;
     }
 }

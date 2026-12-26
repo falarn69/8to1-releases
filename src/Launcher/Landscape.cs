@@ -7,6 +7,15 @@ namespace LauncherLab;
 internal sealed class Pixels(int width, int height)
 {
     readonly uint[] data = new uint[width * height];
+    public void TintPixel(int x,int y,uint color,double opacity){
+        if(x>=0&&y>=0&&x<width&&y<height)data[y*width+x]=(color&0xffffff)|((uint)(Math.Clamp(opacity,0,1)*255)<<24);
+    }
+    public void Stamp(Pixels dest,int left,int top,int scale){
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            uint pixel=data[y*width+x];
+            if(pixel!=0)dest.Rect(left+x*scale,top+y*scale,scale,scale,pixel);
+        }
+    }
     public static uint Mix(uint a, uint b, double t)
     {
         t = Math.Clamp(t, 0, 1);

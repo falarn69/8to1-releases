@@ -67,23 +67,23 @@ public partial class MainWindow
     void NavigationButtons()
     {
         var nav=Line();
-        var fill=current==0?C("DF151C32"):surface;
-        var color=current==0?System.Windows.Media.Brushes.White:ink;
+        var fill=surface;
+        var color=ink;
         foreach(bool forward in new[]{false,true})
         {
             string label=forward?"Вперёд":"Назад";
             var icon=Mark("back",color);
             if(forward){icon.RenderTransformOrigin=new Point(.5,.5);icon.RenderTransform=new System.Windows.Media.ScaleTransform(-1,1);}
             var button=ButtonFor(icon,()=>Step(forward),label,fill);
-            button.Width=46;button.Height=42;
+            button.Width=46;button.Height=44;
             button.ToolTip=label+(forward?"  Alt + →":"  Alt + ←");
             button.IsEnabled=(forward?future:past).Any(r=>r.Id==""||cfg.Packs.Any(p=>p.Id==r.Id));
             nav.Children.Add(Gap(button,0,0,7));
         }
         if(current!=0)
         {
-            var home=ButtonFor(Line(Mark("home",color),Gap(Text("Главная",15,color),9)),()=>Go(0),"На главную",fill);
-            home.Height=42;home.Padding=new Thickness(12,0,12,0);
+            var home=ButtonFor(Line(ItemArt(23,28),Gap(Text("Главная",15,color),9)),()=>Go(0),"На главную",fill);
+            home.Height=44;home.MinWidth=166;home.Padding=new Thickness(21,0,21,2);
             nav.Children.Add(home);
         }
         nav.HorizontalAlignment=HorizontalAlignment.Left;

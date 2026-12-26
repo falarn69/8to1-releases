@@ -18,12 +18,30 @@ public partial class MainWindow
         catch (Exception e) { MessageBox.Show("Не удалось открыть приложение.\n" + e.Message); }
     }
 
+    static Image DuoIcon(){
+        var pixels=new Pixels(18,18);
+        void Player(int x,int y,uint hair,uint fringe,uint skin,uint shirt,uint trim){
+            void R(int a,int b,int w,int h,uint color)=>pixels.Rect(x+a,y+b,w,h,color);
+            const uint edge=0x171629;
+            R(1,0,9,10,edge);R(0,9,11,5,edge);
+            R(2,1,7,7,skin);R(2,1,7,2,hair);R(2,2,2,2,hair);
+            R(3,1,4,1,fringe);R(6,3,3,1,hair);
+            R(3,5,5,1,0xfff5df);R(4,5,1,1,edge);R(7,5,1,1,edge);
+            R(4,7,3,1,0xb05e46);R(1,10,9,3,shirt);R(2,10,7,1,trim);
+            R(4,9,3,2,skin);R(5,11,1,1,trim);
+            R(2,12,1,1,trim);R(8,12,1,1,trim);
+        }
+        Player(7,0,0x9c4527,0xffb453,0xffc28a,0x9553bc,0xe29fff);
+        Player(0,4,0x4c2933,0x946041,0xe9a475,0x087d99,0x64f5ef);
+        return Sharp(pixels.Image(),32);
+    }
     void Home()
     {
         sceneKey = CurrentScene;
         var view = new Image { Source = Landscape.Get(Phase == "Ночь", Phase == "День", Season), Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(view, BitmapScalingMode.NearestNeighbor);
         Page.Children.Add(view);
+        SkyDecor();
         AnimateScene();
         WeatherLayer();
         bool small = cfg.Compact;
@@ -32,29 +50,30 @@ public partial class MainWindow
         static Color Cast(string hex) => ((SolidColorBrush)C(hex)).Color;
         Page.Children.Add(new Border { Background = shade, Width = width + 420, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false });
         var rail = new StackPanel { Margin = new Thickness(12, 86, 12, 0) };
-        var glass = Light ? C("E8E8F4FF") : C("E6192034");
-        var railBox = new Border { Child = rail, Width = width, Background = glass, HorizontalAlignment = HorizontalAlignment.Left, BorderBrush = C("36CCDFFF"), BorderThickness = new Thickness(0, 0, 2, 0) };
+        var glass = panel.Clone();glass.Opacity=.96;
+        var railBox = new Border { Child = rail, Width = width, Background = glass, HorizontalAlignment = HorizontalAlignment.Left, BorderBrush = surface, BorderThickness = new Thickness(0, 0, 2, 0) };
         Page.Children.Add(railBox);
         void Row(string name, string icon, Action click, bool selected = false)
         {
-            var color = selected ? onAccent : Light ? ink : Brushes.White;
+            var color = selected ? onAccent : ink;
             var content = Line();
-            UIElement glyph = icon is "chest" or "grass" or "crystal" ? Sprite(icon, 36) : Mark(icon, color);
+            bool duo=icon=="duo";
+            UIElement glyph = duo?DuoIcon():icon=="home"?ItemArt(23,32):icon is "chest" or "grass" or "crystal" ? Sprite(icon, 36) : Mark(icon, color);
             var slot = new Grid { Width = 42 };
             slot.Children.Add(glyph);
             content.Children.Add(slot);
-            if (!small) content.Children.Add(Gap(Text(name, 16, color), 8));
-            var b = ButtonFor(content, click, name, selected ? accent : Brushes.Transparent);
-            b.Style = (Style)FindResource("RailKey");
-            b.Height = 43;
+            if (!small) content.Children.Add(Gap(duo?(FrameworkElement)new Viewbox{Child=Text(name,16,color),MaxWidth=151,StretchDirection=StretchDirection.DownOnly}:Text(name,16,color),8));
+            var b = ButtonFor(content, click, name, selected ? accent : duo ? surface : Brushes.Transparent);
+            if((!selected&&!duo)||!cfg.Carved)b.Style = (Style)FindResource("RailKey");
+            b.Height = 44;
             b.HorizontalContentAlignment = small ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-            b.Padding = new Thickness(small ? 0 : 8, 0, 0, 0);
-            b.ToolTip = name;
-            rail.Children.Add(Gap(b, 0, 2));
+            b.Padding = new Thickness(small ? 0 : 9, 0, 0, 0);
+            if(small)b.ToolTip = name;
+            rail.Children.Add(Gap(b, 0, 1));
         }
         void Rule() => rail.Children.Add(Gap(new Border { Background = Light ? C("306280A3") : C("32FFFFFF"), Height = 2 }, 8, 13, 8, 13));
         Row("Главная", "home", () => Go(0), true);
-        Row("Играть с другом", "play", () => PlayTogether());
+        Row("Играть с другом", "duo", () => PlayTogether());
         Row("Мои сборки", "chest", () => Go(3));
         Row("Версии игры", "grass", () => Go(1));
         Row("Моды и шейдеры", "crystal", () => Go(2));
@@ -82,12 +101,12 @@ public partial class MainWindow
         var group = new StackPanel();
         var row = new DockPanel();
         row.Children.Add(Gap(OfficialMode ? Sprite("grass", 54) : active == null ? Logo(54) : Sprite(PackIcon(active), 54), 0, 0, 14));
-        var arrow = Mark("right", C("CCD8E9"));
+        var arrow = Mark("right", muted);
         DockPanel.SetDock(arrow, Dock.Right);
         row.Children.Add(arrow);
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        labels.Children.Add(Type(OfficialMode ? "Minecraft Launcher" : active?.Name ?? "Новая сборка", 24, Brushes.White));
-        labels.Children.Add(Gap(Text(OfficialMode ? "Официальный режим" : active == null ? "Выбери версию Java Edition" : active.Version + "  /  " + Loader(active), 16, C("C2CFDF")), 0, 4));
+        labels.Children.Add(Type(OfficialMode ? "Minecraft Launcher" : active?.Name ?? "Новая сборка", 24, ink));
+        labels.Children.Add(Gap(Text(OfficialMode ? "Официальный режим" : active == null ? "Выбери версию Java Edition" : active.Version + "  /  " + Loader(active), 16, muted), 0, 4));
         row.Children.Add(labels);
         var select = ButtonFor(row, () => { if (OfficialMode) ChooseMode(false); else if(active!=null)Manage(active);else Go(3); }, "Выбор сборки");
         select.Style = (Style)FindResource("RailKey");
@@ -102,7 +121,7 @@ public partial class MainWindow
             else if (active == null) Go(3);
             else RunGame(active, Installed(active));
         }, action, accent);
-        launch.IsEnabled = !running;
+        if(Season=="Зима")launch.Tag="hero";launch.IsEnabled = !running;
         launch.Height = 64;
         if(active!=null&&!OfficialMode){
             var coop=ActionButton("С другом",()=>PlayTogether());
@@ -122,19 +141,19 @@ public partial class MainWindow
         }
         var card = Glass(group, 428, 20);
         Place(card, left, 384);
-        var last = Text("Все версии", 16, C("DFE7F6"));
-        var latest = ButtonFor(Line(Mark("get", accent, 1), Gap(last, 10)), () => Go(Busy ? 5 : 1), "Последний релиз и загрузки", C("BF101B30"));
+        var last = Text("Все версии", 16, ink);
+        var latest = ButtonFor(Line(Mark("get", Light?ink:accent, 1), Gap(last, 10)), () => Go(Busy ? 5 : 1), "Последний релиз и загрузки", surface);
         latest.Padding = new Thickness(14, 9, 14, 9);
-        latest.Style = (Style)FindResource("RailKey");
+        latest.MinHeight=42;
         Place(latest, left, 335);
         if (!running && !Busy && (!inspect || versions.Count > 0)) ShowLatest(last);
         else if (Busy) refreshJobs = () => last.Text = activeJob is { } task ? "Загрузки  /  " + (task.Percent < 0 ? "В работе" : $"{task.Percent:0}%") + "  /  В очереди " + pending.Count : "Загрузки завершены";
         refreshJobs?.Invoke();
-        var stats = Line(Mark("clock", accent), Gap(Text(PlayTime(TotalPlayed), 16, Brushes.White), 10),
-            Gap(new Border { Width = 2, Height = 20, Background = C("50FFFFFF") }, 16, 0, 16), Mark("folder", accent), Gap(Text("Сборок  " + cfg.Packs.Count(x=>!x.Standalone), 16, Brushes.White), 10));
-        var details = ButtonFor(stats, () => Go(7), "Статистика игры", C("E010192C"));
+        var stats = Line(Mark("clock", Light?ink:accent), Gap(Text(PlayTime(TotalPlayed), 16, ink), 10),
+            Gap(new Border { Width = 2, Height = 20, Background = C("50FFFFFF") }, 16, 0, 16), Mark("folder", Light?ink:accent), Gap(Text("Сборок  " + cfg.Packs.Count(x=>!x.Standalone), 16, ink), 10));
+        var details = ButtonFor(stats, () => Go(7), "Статистика игры", surface);
         details.Padding = new Thickness(18, 14, 18, 14);
-        details.Style = (Style)FindResource("RailKey");
+        details.MinHeight=46;
         details.HorizontalAlignment = HorizontalAlignment.Right;
         details.VerticalAlignment = VerticalAlignment.Top;
         Page.Children.Add(Gap(details, 0, 566, 30));
@@ -145,7 +164,7 @@ public partial class MainWindow
         el.VerticalAlignment = VerticalAlignment.Top;
         Page.Children.Add(Gap(el, x, y));
     }
-    Border Glass(UIElement content, int width, int pad) => new() { Child = content, Width = width, Padding = new Thickness(pad), Background = C("E610192C"), BorderBrush = C("507889A9"), BorderThickness = new Thickness(2) };
+    Border Glass(UIElement content, int width, int pad) => new() { Child = content, Width = width, Padding = new Thickness(pad), Background = panel, BorderBrush = surface, BorderThickness = new Thickness(2) };
 
     async void ShowLatest(TextBlock target)
     {

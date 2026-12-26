@@ -8,12 +8,14 @@
     <AssemblyName>8to1</AssemblyName>
     <RootNamespace>LauncherLab</RootNamespace>
     <ApplicationIcon>Assets/portal.ico</ApplicationIcon>
-    <Version>0.12.2</Version>
+    <Version>0.12.8</Version>
     <Product>8to1 Launcher</Product>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="MinecraftClientId" Value="$(MinecraftClientId)" Condition="'$(MinecraftClientId)' != ''"/>
     <AssemblyMetadata Include="ReleaseRepository" Value="$(ReleaseRepository)" Condition="'$(ReleaseRepository)' != ''"/>
+    <EmbeddedResource Include="../../bridge/universal/Lan*.jar" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../bridge/InviteFabric.jar" LogicalName="InviteFabric.jar" />
     <EmbeddedResource Include="../../bridge/InviteBridge.jar" LogicalName="InviteBridge.jar" />
     <EmbeddedResource Include="FabricVersions.txt" LogicalName="FabricVersions.txt" />
     <EmbeddedResource Include="ForgePromos.json" LogicalName="ForgePromos.json" />

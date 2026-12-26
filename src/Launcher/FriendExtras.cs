@@ -39,7 +39,7 @@ public partial class MainWindow
             d.Children.Add(Gap(ActionButton("Напрямую",()=>DirectOffer(directApi,bond,friend),true),0,0,0,8));
         }
         if(!running)d.Children.Add(Gap(ActionButton("Создать мир для друга",()=>Together(pack),true),0,0,0,8));
-        if(SteamPack(pack)&&running)d.Children.Add(Gap(ActionButton("Мой мир через Steam",()=>SteamHost(pack),true),0,0,0,12));
+        if(HasSteam(pack)&&running)d.Children.Add(Gap(ActionButton("Мой мир через Steam",()=>SteamHost(pack),true),0,0,0,12));
         d.Children.Add(Gap(ActionButton("Через e4mc",()=>PrepareWorld(pack,friend,send),true),0,0,0,12));
         d.Children.Add(Explain("Minecraft "+pack.Version+"   /   "+Loader(pack)+"\n\nАдрес готового сервера можно отправить ниже. Он сохранится в чате."));
         d.Children.Add(Gap(Text("Домен e4mc или адрес сервера"),0,15));
@@ -59,9 +59,11 @@ public partial class MainWindow
     }
     void JoinDialog(string payload,bool acceptSteam=false){
         var parts=payload.Split('\n');
-        bool steam=parts.Length==3&&parts[2]=="steam-p2p";if(!steam&&parts.Length!=2)throw new IOException("Некорректное приглашение.");
-        var invite=Invite.Parse(parts[0],parts[1]) with {Steam=steam};if(steam&&(invite.Version!="1.12.2"||SteamAddress("[CHAT] World open: "+invite.Address)!=invite.Address))throw new IOException("Неверный адрес Steam.");
-        if(steam&&acceptSteam&&cfg.Packs.Where(SteamPack).ToArray() is [var single]){
+        var kind=SteamKind(parts);
+        bool steam=kind.Length>0;
+        var invite=Invite.Parse(parts[0],parts[1]) with {Steam=steam};
+        bool Match(Pack p)=>p.Version==invite.Version&&(!steam||p.Kind==kind);
+        if(steam&&acceptSteam&&cfg.Packs.Where(Match).ToArray() is [var single]){
             try{CheckSteamPack(single);}
             catch(IOException ex){Notice("Steam P2P",ex.Message);return;}
             JoinAfterExit(single,invite);
@@ -69,13 +71,20 @@ public partial class MainWindow
         }
         var d=Dialog("Подключиться к игре?");
         d.Children.Add(Text(invite.Address,24,accent));
-        d.Children.Add(Gap(Explain(steam?"Steam P2P · Forge 1.12.2. Запусти Steam. При принятии установим мод с Modrinth и подключимся после запуска. Принимай только приглашения знакомых.":"Minecraft "+invite.Version+". При соединении сервер увидит твой IP. Подключайся только к знакомым серверам. Если игра запущена, сохрани мир и выйди после принятия."),0,14));
+        d.Children.Add(Gap(Explain(steam?"Steam P2P · "+kind+" "+invite.Version+". Запусти Steam. При принятии установим мод с Modrinth и подключимся после запуска. Принимай только приглашения знакомых.":"Minecraft "+invite.Version+". При соединении сервер увидит твой IP. Подключайся только к знакомым серверам. Если игра запущена, сохрани мир и выйди после принятия."),0,14));
         var list=List(d,164);
-        foreach(var p in cfg.Packs.Where(p=>p.Version==invite.Version&&(!steam||SteamPack(p)))){
+        foreach(var p in cfg.Packs.Where(Match)){
             list.Children.Add(Gap(ActionButton((steam?"Принять   /   ":"Играть   /   ")+p.Name+"   /   "+Loader(p),()=>{
                 JoinAfterExit(p,invite);
             },true),0,8));
         }
+        if(steam&&list.Children.Count==0)list.Children.Add(ActionButton("Создать сборку и подключиться",()=>{
+            try{
+                if(!SteamOpen())throw new IOException("Сначала запусти Steam.");
+                var selected=invite.Version=="1.12.2"?CreatePairWorld():NewDirectPack(invite.Version,kind);
+                JoinAfterExit(selected,invite);
+            }catch(Exception e){Notice("Steam P2P",SafeMessage(e));}
+        },true));
         if(list.Children.Count==0)list.Children.Add(Gap(Explain("Сначала установи эту версию или сборку друга."),0,14));
         d.Children.Add(Line(ActionButton("Скопировать адрес",()=>{
             try{Clipboard.SetText(invite.Address);Dismiss();Notify("Адрес скопирован",invite.Address);}
@@ -107,7 +116,7 @@ public partial class MainWindow
         var payload=(await api.Read<Attachment>("letters?select=attachment&id=eq."+letter.id)).Single().attachment;
         if(page!=generation||peer!=selectedFriend)return;
         if(letter.kind=="join"&&payload.StartsWith(DirectPrefix+"\n")){DirectAccept(payload,letter,peer);return;}
-        if(letter.kind=="join"){JoinDialog(payload,letter.body==SteamTitle&&letter.author!=api.Me);return;}
+        if(letter.kind=="join"){JoinDialog(payload,letter.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)&&letter.author!=api.Me);return;}
         if(letter.kind=="photo"){ShowShot(Convert.FromBase64String(payload));return;}
         if(letter.kind=="gift"){ReceiveGift(payload,letter.author==api.Me);return;}
         ShowSharedPack(payload);

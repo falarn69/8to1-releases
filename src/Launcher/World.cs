@@ -12,6 +12,46 @@ public partial class MainWindow
     string Phase => cfg.Sky == "Авто" ? DateTime.Now.Hour switch { < 6 or >= 22 => "Ночь", < 9 or >= 17 => "Закат", _ => "День" } : cfg.Sky;
     string Season => cfg.Season == "Авто" ? DateTime.Now.Month switch { 12 or <= 2 => "Зима", <= 5 => "Весна", <= 8 => "Лето", _ => "Осень" } : cfg.Season;
     string CurrentScene => Phase + cfg.Weather + Season + running;
+    void SkyDecor(){
+        if(cfg.SkyEffect=="Нет")return;
+        if(cfg.SkyEffect is "Сияние" or "Оба"){
+            var p=new Pixels(384,64);
+            for(int x=0;x<384;x++){
+                int edge=32+(int)(7*Math.Sin(x*.07)+6*Math.Sin(x*.033));
+                int height=19+(int)(6*Math.Cos(x*.19)+3*Math.Sin(x*.74));
+                uint tint=Pixels.Mix(0x54fcd3,0xb699ff,.5+.5*Math.Sin(x*.039));
+                for(int y=-4;y<height;y++){
+                    double strength=y<0?1+y/4.0:Math.Pow(1-y/(double)height,1.8);
+                    p.TintPixel(x,edge-y,tint,strength*(.74+.23*Math.Sin(x*.79)));
+                }
+            }
+            var lights=Sharp(p.Image(),1152);lights.Height=192;lights.IsHitTestVisible=false;lights.Opacity=.52;
+            lights.OpacityMask=new LinearGradientBrush(Colors.Transparent,Colors.White,90){GradientStops={new GradientStop(Colors.Transparent,.18),new GradientStop(Colors.White,.65)}};
+            Place(lights,0,0);
+            if(AnimateWorld)lights.BeginAnimation(OpacityProperty,new DoubleAnimation(.25,.55,TimeSpan.FromSeconds(4)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever});
+        }
+        if(cfg.SkyEffect is "Звездопад" or "Оба"){
+            for(int j=0;j<3;j++){
+                var p=new Pixels(42,19);
+                for(int i=0;i<38;i++)p.TintPixel(i+2,16-i*2/5,0xfff4ce,1-i/38d);
+                p.Rect(0,16,6,1,0xffeed6);p.Rect(2,14,1,5,0xffeed6);
+                var star=Sharp(p.Image(),84);star.IsHitTestVisible=false;
+                Place(star,522+j*204,32+(j*43)%96);
+                if(!AnimateWorld)continue;
+                var travel=new TranslateTransform();star.RenderTransform=travel;
+                var span=TimeSpan.FromSeconds(7+2*j);
+                var drift=new DoubleAnimationUsingKeyFrames{Duration=span,RepeatBehavior=RepeatBehavior.Forever};
+                drift.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.Zero));drift.KeyFrames.Add(new LinearDoubleKeyFrame(-195,TimeSpan.FromSeconds(.95)));
+                var fade=new DoubleAnimationUsingKeyFrames{Duration=span,RepeatBehavior=RepeatBehavior.Forever};
+                fade.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.Zero));fade.KeyFrames.Add(new LinearDoubleKeyFrame(.95,TimeSpan.FromSeconds(.26)));fade.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.FromSeconds(.95)));
+                var fall=new DoubleAnimationUsingKeyFrames{Duration=span,RepeatBehavior=RepeatBehavior.Forever};
+                fall.KeyFrames.Add(new LinearDoubleKeyFrame(0,TimeSpan.Zero));fall.KeyFrames.Add(new LinearDoubleKeyFrame(78,TimeSpan.FromSeconds(.95)));
+                drift.BeginTime=fall.BeginTime=fade.BeginTime=TimeSpan.FromSeconds(j*2);
+                star.Opacity=0;star.BeginAnimation(OpacityProperty,fade);
+                travel.BeginAnimation(TranslateTransform.XProperty,drift);travel.BeginAnimation(TranslateTransform.YProperty,fall);
+            }
+        }
+    }
     void WorldOptions()
     {
         var d = Dialog("Пейзаж", 720);
@@ -25,6 +65,7 @@ public partial class MainWindow
         }
         Picker("Время суток  /  Авто по часам компьютера", ["Авто", "День", "Закат", "Ночь"], cfg.Sky, v => cfg.Sky = v);
         Picker("Погода в меню", ["Ясно", "Дождь", "Снег", "Гроза"], cfg.Weather, v => cfg.Weather = v);
+        Picker("Эффекты неба", ["Нет","Сияние","Звездопад","Оба"], cfg.SkyEffect, v => cfg.SkyEffect = v);
         Picker("Время года", ["Авто", "Весна", "Лето", "Осень", "Зима"], cfg.Season, v => cfg.Season = v);
         d.Children.Add(Gap(ActionButton("Готово", Dismiss, true), 0, 12));
     }

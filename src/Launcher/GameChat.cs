@@ -145,14 +145,14 @@ public partial class MainWindow
         async void InvitePeer(){
             var pack=cfg.Packs.FirstOrDefault(x=>x.Id==playingPack);
             if(sending||shown!=chatPeer||chatPeer==Guid.Empty)return;
-            if(pack==null||!SteamPack(pack)){status.Text="Для Steam нужна сборка Forge 1.12.2.";return;}
+            if(pack==null||!HasSteam(pack)){status.Text="Steam недоступен для этой сборки.";return;}
             var bond=chatPeer;
             sending=true;
             try{
                 CheckSteamPack(pack);
-                var address=SteamWorld(pack,gameStartedUtc);
+                status.Text="Открываем мир через Steam…";var address=await PublishSteam(pack);if(w!=chatWindow||bond!=chatPeer||api!=social)return;
                 if(address==null){status.Text="Нет адреса Steam. Проверь мод и открой мир для сети.";return;}
-                await api.Change("letters",new{bond,body=SteamTitle,kind="join",attachment=address+"\n1.12.2\nsteam-p2p"});
+                await api.Change("letters",new{bond,body="Steam P2P   /   "+SteamLabel(pack),kind="join",attachment=SteamPayload(pack,address)});
                 status.Text="Приглашение отправлено";checkAt=0;Refresh();
             }catch(System.IO.IOException ex){status.Text=ex.Message;}
             catch{status.Text="Не удалось отправить приглашение.";}
@@ -166,7 +166,7 @@ public partial class MainWindow
             var bond=chatPeer;var friend=name.Text.Split("   /   ")[0];
             if(!cfg.Packs.Any(p=>p.Id==playingPack&&SteamPack(p))||directLife!=null){HideChat(false);WindowState=WindowState.Normal;Show();Activate();} DirectOffer(api,bond,friend);
         },true),0,6));
-        if(playingVersion=="1.12.2")left.Children.Add(Gap(ActionButton("Через Steam",InvitePeer),0,6));
+        if(cfg.Packs.Any(p=>p.Id==playingPack&&HasSteam(p)))left.Children.Add(Gap(ActionButton("Через Steam",InvitePeer),0,6));
         left.Children.Add(Gap(ActionButton("Связь / NAT",DirectInfo),0,6));
         async void Refresh(){
             if(busy||w!=chatWindow)return;
@@ -205,7 +205,7 @@ public partial class MainWindow
                         var bubble=new StackPanel{MaxWidth=440};
                         bubble.Children.Add(Text((mine?"Ты":"Друг")+"   "+msg.sent.ToLocalTime().ToString("HH:mm"),16,mine?accent:muted));
                         bubble.Children.Add(Gap(Explain(msg.body,ink),0,6));
-                        if(msg.kind=="join")bubble.Children.Add(Gap(ActionButton(mine?(msg.body.StartsWith("Напрямую")?"Связь":"Скопировать адрес"):msg.body==SteamTitle?SteamAccept:"Принять",async ()=>{
+                        if(msg.kind=="join")bubble.Children.Add(Gap(ActionButton(mine?(msg.body.StartsWith("Напрямую")?"Связь":"Скопировать адрес"):msg.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)?SteamAccept:"Принять",async ()=>{
                             try{
                                 var parts=(await api.Read<Attachment>("letters?select=attachment&id=eq."+msg.id)).Single().attachment.Split('\n');
                                 if(w!=chatWindow||chatPeer!=target)return;
@@ -214,7 +214,7 @@ public partial class MainWindow
                                     HideChat(false);WindowState=WindowState.Normal;Show();Activate();
                                     DirectAccept(string.Join("\n",parts),msg,target);return;
                                 }
-                                if(!mine){HideChat(false);WindowState=WindowState.Normal;Show();Activate();JoinDialog(string.Join("\n",parts),msg.body==SteamTitle);return;}
+                                if(!mine){HideChat(false);WindowState=WindowState.Normal;Show();Activate();JoinDialog(string.Join("\n",parts),msg.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal));return;}
                                 Clipboard.SetText(Invite.Parse(parts[0],parts[1]).Address);status.Text="Адрес скопирован для сетевой игры.";
                             }catch{status.Text="Адрес недоступен.";}
                         }),0,6));

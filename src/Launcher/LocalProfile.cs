@@ -108,10 +108,10 @@ public partial class MainWindow
 
     Button NickButton()
     {
-        var nick = Type(cfg.Nickname, 16, System.Windows.Media.Brushes.White);
+        var nick = Type(cfg.Nickname, 16, ink);
         nick.Width = 232;
-        var b = ButtonFor(Line(SkinFace(), Gap(nick, 10), Text("Сменить", 16, C("C2CFDF"))),
-            () => LocalProfile(quick: true), "Изменить ник", C("CC23334A"));
+        var b = ButtonFor(Line(SkinFace(), Gap(nick, 10), Text("Сменить", 16, muted)),
+            () => LocalProfile(quick: true), "Изменить ник", surface);
         b.Height = 42;
         b.Padding = new Thickness(8, 0, 8, 0);
         b.ToolTip = "Локальный профиль 8to1";

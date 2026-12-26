@@ -233,8 +233,8 @@ public partial class MainWindow
                 return "Сборка «" + p.Name + "» готова." + details + (OfficialMode ? " Для запуска этой сборки выбери режим «Через 8to1»." : "");
             }
             if(lanHost){
-                progress.Report(("Проверяем LAN Server Properties",12));
-                await LanSupport.Install(p.Folder,ct);
+                progress.Report(("Готовим мод для сети",12));
+                await PrepareLan(p,ct);
             }
             if(steamHost||invite?.Steam==true)await EnsureSteam(p,progress,ct);
             if(host?.Release is {} release)await InstallTunnel(p,release,progress,ct);

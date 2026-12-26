@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"eighttooneinvite","version":"1.0.0","name":"8to1 World Invite","environment":"client","entrypoints":{"client":["launcher.fox.WorldInvite"]},"depends":{"minecraft":"26.4.1","fabricloader":">=0.18.0"}}

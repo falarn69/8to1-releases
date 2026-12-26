@@ -10,7 +10,54 @@ public partial class MainWindow
 {
     const string SteamTitle="Steam P2P   /   Forge 1.12.2";
     const string SteamAccept="Принять и установить мод";
-    const string SteamProject="hFGnaYez", SteamRelease="wO2nMHjh";
+    const string SteamProject="hFGnaYez";
+    static readonly Dictionary<(string Version,string Kind),string> SteamBuilds=new(){
+        [("1.12.2","forge")]="wO2nMHjh",
+        [("1.16.5","forge")]="LmFR9w5Z",[("1.16.5","fabric")]="ItNr6s92",
+        [("1.18.2","forge")]="79txYVhq",[("1.18.2","fabric")]="Y94KwbsT",
+        [("1.19.2","forge")]="R4Pret4r",[("1.19.2","fabric")]="jwVkdC0l",
+        [("1.20.1","forge")]="cl3DPpaW",[("1.20.1","fabric")]="112lMA8y",
+        [("1.21.1","fabric")]="gwT0RB82",[("1.21.1","neoforge")]="rPmWbhoA",
+        [("1.21.11","fabric")]="RfaCRCde",[("1.21.11","neoforge")]="uFMuWTrQ",
+        [("26.3","fabric")]="91mVlyrC",[("26.3","neoforge")]="zAAdmSlg",
+        [("26.4","fabric")]="UNr73Ca1",[("26.4","neoforge")]="XldqXX7E",
+        [("26.4.1","fabric")]="UNr73Ca1",[("26.4.1","neoforge")]="XldqXX7E"
+    };
+    internal static bool SteamNeo(string version)=>SteamBuilds.ContainsKey((version,"neoforge"));
+    static bool HasSteam(Pack p)=>SteamBuilds.ContainsKey((p.Version,p.Kind));
+    static string SteamLabel(Pack p)=>p.Kind switch{"forge"=>"Forge","fabric"=>"Fabric",_=>"NeoForge"}+" "+p.Version;
+    static string SteamPayload(Pack pack,string address)=>address+"\n"+pack.Version+"\nsteam-p2p"+(SteamPack(pack)?"":"\n"+pack.Kind);
+    static string SteamKind(string[] parts){
+        if(parts.Length==2)return "";
+        if(parts.Length is not(3 or 4)||parts[2]!="steam-p2p")throw new IOException("Некорректное приглашение.");
+        string kind=parts.Length==3&&parts[1]=="1.12.2"?"forge":parts.Length==4?parts[3]:"";
+        if(!SteamBuilds.ContainsKey((parts[1],kind))||SteamAddress("[CHAT] World open: "+parts[0])!=parts[0])throw new IOException("Неверный адрес или версия Steam.");
+        return kind;
+    }
+    bool openingSteam;
+    async Task<string> PublishSteam(Pack pack){
+        CheckSteamPack(pack);
+        if(openingSteam)throw new IOException("Уже открываем мир.");
+        var child=game;
+        if(!running||child==null||child.HasExited||playingPack!=pack.Id)throw new IOException("Сначала загрузи одиночный мир.");
+        openingSteam=true;
+        try{
+            var address=SteamWorld(pack,gameStartedUtc);
+            if(address!=null)return address;
+            if(!WorldBridge.Active(child)||!Directory.EnumerateFiles(Path.Combine(pack.Folder,"mods"),"multiplayer-*.jar").Any())
+                throw new IOException("Перезапусти сборку через «С другом» → Steam.");
+            using var timeout=new CancellationTokenSource(20000);
+            await WorldBridge.Open(child,timeout.Token);
+            for(int i=0;i<35&&game==child&&!child.HasExited;i++){
+                await Task.Delay(250,timeout.Token);
+                address=SteamWorld(pack,gameStartedUtc);
+                if(address!=null)return address;
+            }
+            throw new IOException("Steam не выдал адрес. Проверь вход в Steam и попробуй открыть мир через Esc.");
+        }catch(OperationCanceledException){throw new IOException("Steam не ответил вовремя. Повтори приглашение.");}
+        finally{openingSteam=false;}
+    }
+
     static bool SteamPack(Pack p)=>p.Version=="1.12.2"&&p.Kind=="forge";
     static bool SteamOpen(){
         var processes=Process.GetProcessesByName("steam");
@@ -40,36 +87,41 @@ public partial class MainWindow
         return address;
     }
     static void CheckSteamPack(Pack p){
-        if(!SteamPack(p))throw new IOException("Нужна сборка Forge 1.12.2.");
+        if(!HasSteam(p))throw new IOException("Для этой сборки нет Steam P2P. Выбери «Напрямую».");
         if(!SteamOpen())throw new IOException("Открой Steam и войди в аккаунт до запуска игры.");
         if(TunnelFile(p) is {} file&&file.EndsWith(".jar",StringComparison.OrdinalIgnoreCase))
             throw new IOException("Отключи e4mc в модах этой сборки, чтобы не открывать два подключения.");
     }
     async Task EnsureSteam(Pack p,IProgress<(string Text,double Percent)> progress,CancellationToken ct){
         CheckSteamPack(p);
-        progress.Report(("Проверяем LAN Server Properties",12));
-        await LanSupport.Install(p.Folder,ct);
+        await InstallSteamFiles(p,progress,ct);
+    }
+    async Task InstallSteamFiles(Pack p,IProgress<(string Text,double Percent)> progress,CancellationToken ct){
+        progress.Report(("Готовим Steam P2P",12));
+        ValidateFolder(p);
         var dir=System.IO.Path.Combine(p.Folder,"mods");
         if(Directory.Exists(dir)&&Directory.EnumerateFiles(dir,"multiplayer-*.jar.disabled").Any())
             throw new IOException("Включи Steam P2P Multiplayer в модах сборки.");
         var ids=new List<string>();
-        await ModInstaller.InstallAsync(SteamProject,"mod",p.Version,p.Kind,p.Folder,new TransferProgress(progress),ct,ids,SteamRelease);
+        await ModInstaller.InstallAsync(SteamProject,"mod",p.Version,p.Kind,p.Folder,new TransferProgress(progress),ct,ids,SteamBuilds[(p.Version,p.Kind)]);
+        WorldBridge.Install(p,true);
         cfg.Projects[p.Id]=cfg.Projects.GetValueOrDefault(p.Id,[]).Concat(ids).Distinct().ToList();
         Save();
     }
     void SteamHost(Pack p){
         var d=Dialog("Играть с другом   /   Steam");
-        d.Children.Add(Explain("У обоих игроков должны быть запущены Steam и Forge 1.12.2. 8to1 установит Steam P2P и LAN Server Properties. Отключи e4mc.\n\nВ мире нажми Esc → Открыть для сети. Выбери Online Mode до открытия мира. В OFF аккаунты не проверяются, ник можно подменить. Приглашай только знакомых через Shift + Tab. Чтобы закрыть доступ, выйди из мира."));
+        d.Children.Add(Explain(SteamLabel(p)+"   /   Оба войдите в Steam. 8to1 установит Multiplayer и мод приглашений. Отключи e4mc.\n\nЗайди в одиночный мир, открой чат 8to1 и нажми «Через Steam». Мир откроется для локальной сети. Передавай адрес только знакомым. Чтобы закрыть доступ, выйди из мира."));
         d.Children.Add(Gap(Line(ActionButton("Установить и играть",()=>{
-            if(running){Notice("Игра запущена","Для установки обоих модов выйди из Minecraft и снова нажми «Установить и играть».");return;}
+            if(running){Notice("Игра запущена","В открытом мире выбери друга в игровом чате и нажми «Через Steam». Для установки модов сначала выйди из игры.");return;}
             Dismiss();RunGame(p,true,steamHost:true);
         },true),Gap(ActionButton("Назад",Dismiss),8)),0,16));
     }
-    void JoinAfterExit(Pack p,Invite invite){
-        if(!running){Dismiss();RunGame(p,true,null,invite);return;}
-        var dialog=Dialog("Приглашение принято");
+    void JoinAfterExit(Pack p,Invite? invite){
+        void Start(){Dismiss();RunGame(p,true,null,invite,lanHost:invite==null);}
+        if(!running){Start();return;}
+        var dialog=Dialog(invite==null?"Подготовка игры с другом":"Приглашение принято");
         var owner=popup;
-        dialog.Children.Add(Explain("Сохрани мир и выйди из Minecraft. Оставь 8to1 открытым. После выхода запустится «"+p.Name+"» с подключением к другу."));
+        dialog.Children.Add(Explain(invite==null?"Сохрани мир и выйди из Minecraft. 8to1 сам установит моды и запустит сборку снова. Затем открой мир и пригласи друга.":"Сохрани мир и выйди из Minecraft. Оставь 8to1 открытым. После выхода запустится «"+p.Name+"» с подключением к другу."));
         dialog.Children.Add(Gap(ActionButton("Отменить",Dismiss),0,14));
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(400)};
         timer.Tick+=(_,_)=>{
@@ -77,7 +129,7 @@ public partial class MainWindow
             if(game!=null)return;
             timer.Stop();
             if(lastGameExit!=0||!cfg.Packs.Contains(p)){Notice("Запуск отменён","Проверь сборку и открой приглашение заново.");return;}
-            Dismiss();RunGame(p,true,null,invite);
+            Start();
         };
         dialog.Unloaded+=(_,_)=>timer.Stop();timer.Start();
     }

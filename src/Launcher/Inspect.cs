@@ -241,9 +241,131 @@ public partial class MainWindow
                 if(calls!=2)throw new Exception("launch count");
                 Log("PASS check104");return;
             }
+            if(Environment.GetCommandLineArgs().Contains("--steam128")){
+                cfg=new Pref{Folder=Path.Combine(output,"steam-test"),Lite=true};
+                Directory.CreateDirectory(cfg.Folder);
+                var quiet128=new Progress<(string Text,double Percent)>(_=>{});
+                int count128=0;
+                foreach(var pair128 in SteamBuilds.Keys){
+                    string key128=pair128.Version+"-"+pair128.Kind;
+                    try{
+                        var id128=Guid.NewGuid().ToString("N");
+                        var target128=new Pack("Steam",pair128.Version,Instance(cfg.Folder,id128),"",false,id128,pair128.Kind);
+                        Directory.CreateDirectory(target128.Folder);cfg.Packs.Add(target128);
+                        if(SteamKind(SteamPayload(target128,"10.2.3.4:20012").Split('\n'))!=pair128.Kind)throw new Exception("payload");
+                        await InstallSteamFiles(target128,quiet128,default);
+                        var mods128=Path.Combine(target128.Folder,"mods");
+                        if(Directory.GetFiles(mods128,"multiplayer-*.jar").Length!=1||Directory.GetFiles(mods128,"8to1-invite*.jar").Length!=1)throw new Exception("files");
+                        Log(key128+" OK");count128++;
+                    }catch(Exception e){Log(key128+" ERROR "+e.Message);}
+                }
+                Log("Steam "+count128+"/"+SteamBuilds.Count);return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--lan127")){
+                string data=Directory.CreateDirectory(Path.Combine(output,"lan-"+Guid.NewGuid().ToString("N"))).FullName;
+                foreach(string kind in new[]{"forge","fabric"}){
+                    using var catalog=new StreamReader(typeof(GameEngine).Assembly.GetManifestResourceStream(kind=="forge"?"ForgeVersions.txt":"FabricVersions.txt")!);
+                    var games=catalog.ReadToEnd().Split('\n',StringSplitOptions.RemoveEmptyEntries).Select(x=>kind=="forge"?x.Trim().Split('-')[0]:x.Trim()).Distinct().Where(x=>GameEngine.Supports(x,kind)).ToList();
+                    if(games.Count<20)throw new Exception("Incomplete catalog");
+                    var counts=new Dictionary<string,int>();
+                    foreach(var version in games){
+                        string module=WorldBridge.Module(version,kind)??throw new Exception(version);
+                        if(!DirectPack(version,kind))throw new Exception(version+" not available");
+                        counts[module]=counts.GetValueOrDefault(module)+1;
+                        var folder=Directory.CreateDirectory(Path.Combine(data,kind+counts[module]+module)).FullName;
+                        var testPack=new Pack("Test",version,folder,"",false,Guid.NewGuid().ToString("N"),kind);
+                        if(SteamPack(testPack)){await PrepareLan(testPack,default);}
+                        else if(!ModernLan(version,kind))await PrepareLan(testPack,default);
+                        else WorldBridge.Install(testPack,true);
+                        WorldBridge.Install(testPack,true);
+                        var info=new System.Diagnostics.ProcessStartInfo();
+                        WorldBridge.Prepare(info,testPack);
+                        if(!info.Environment.ContainsKey("EIGHTTOONE_INVITE")||Directory.GetFiles(Path.Combine(folder,"mods"),"8to1-invite-*.jar").Length!=1)throw new Exception(version+" install");
+                    }
+                    Log(kind+" "+games.Count+" "+string.Join(" ",counts));
+                }
+                foreach(var (version,kind) in new[]{("1.16.5","forge"),("1.8.9","forge"),("1.16.5","fabric"),("1.20.1","forge"),("1.21.1","fabric"),("26.4.1","fabric"),("26.4.1","forge")}){
+                    var folder=Directory.CreateDirectory(Path.Combine(data,"mods-"+kind+version)).FullName;
+                    var testPack=new Pack("Test",version,folder,"",false,Guid.NewGuid().ToString("N"),kind);
+                    await PrepareLan(testPack,default);
+                    Log(kind+" "+version+" "+string.Join(",",Directory.GetFiles(Path.Combine(folder,"mods")).Select(Path.GetFileName)));
+                }
+                Log("LAN PASS");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--matrix123")){
+                foreach(var (version,kind) in new[]{("26.4.1","neoforge"),("26.4.1","forge"),("1.21.1","fabric"),("1.20.1","forge"),("1.19.4","fabric")}){
+                    var dir123=Directory.CreateDirectory(Path.Combine(output,"matrix",version+"-"+kind)).FullName;
+                    try{
+                        var item123=new Pack("Test",version,dir123,"",false,Guid.NewGuid().ToString("N"),kind);
+                        await PrepareLan(item123,default);
+                        Log(version+" "+kind+" "+string.Join(",",Directory.GetFiles(Path.Combine(dir123,"mods"),"*.jar").Select(Path.GetFileName)));
+                    }catch(Exception ex){Log(version+" "+kind+" "+ex.Message);}
+                }
+                return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--testlan123")){
+                var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"8to1","Library");
+                var folder=Directory.CreateDirectory(Path.Combine(output,"testlan123")).FullName;
+                var demo123=new Pack("Test","26.4.1",folder,"",false,Guid.NewGuid().ToString("N"),"fabric","0.20.1");
+                await PrepareLan(demo123,default);
+                await PrepareLan(demo123,default);
+                Log("Mod installation PASS");
+                var reporter=new Progress<(string Text,double Percent)>(t=>Log(t.Text));
+                bool guest=Environment.GetCommandLineArgs().Contains("--guest123");
+                using var listener=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+                if(guest)listener.Start();
+                var testInvite=guest?new Invite("127.0.0.1",((System.Net.IPEndPoint)listener.LocalEndpoint).Port,demo123.Version):null;
+                using var proc=await GameEngine.LaunchOfflineAsync(root,demo123,"LanTest",reporter,default,testInvite);
+                try{
+                    if(guest){
+                        using var timeout=new CancellationTokenSource(90000);
+                        using var socket=await LoginListener.Accept(listener,timeout.Token);
+                        Log("Guest login handshake PASS");return;
+                    }
+                    if(!WorldBridge.Active(proc))throw new Exception("Missing bridge");
+                    var logfile=Path.Combine(folder,"logs","latest.log");
+                    for(int i=0;i<100&&!proc.HasExited;i++){
+                        await Task.Delay(1000);
+                        if(!File.Exists(logfile))continue;
+                        using var stream=new FileStream(logfile,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
+                        using var reader=new StreamReader(stream);
+                        var lines=reader.ReadToEnd();
+                        if(!lines.Contains("eighttooneinvite")||!lines.Contains("OpenAL initialized"))continue;
+                        try{await WorldBridge.Open(proc,default);}catch(IOException ex)when(ex.Message.Contains("одиночный")){Log("Bridge PASS");return;}
+                        break;
+                    }
+                    throw new Exception("Bridge not responding");
+                }finally{if(!proc.HasExited){proc.CloseMainWindow();if(!proc.WaitForExit(6000))proc.Kill();}}
+            }
+            if(Environment.GetCommandLineArgs().Contains("--visual125")){
+                cfg=new Pref{Theme=1,Folder=Path.Combine(output,"visual-test"),Nickname="FoxTest",Lite=true,Season="Зима",Weather="Снег",Sky="Ночь",SkyEffect="Оба"};
+                Go(0);await Shot("snow");WorldOptions();await Shot("effects");Dismiss();
+                Go(4);await Shot("soundsettings");Click("Свои звуки");await Shot("sounds");Dismiss();
+                File.WriteAllBytes(ClickFile(false),Wave(false));
+                cfg.MyClick=true;cfg.Volume=1;
+                if(!Wave(false).SequenceEqual(File.ReadAllBytes(ClickFile(false))))throw new Exception("custom WAV");
+                File.WriteAllBytes(ClickFile(true),new byte[16]);cfg.MyConfirm=true;
+                if(Wave(true).Length<=44||cfg.MyConfirm)throw new Exception("WAV fallback");
+                Log("PASS custom WAV");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--themes124")){
+                for(int ix=0;ix<themes.Length;ix++){
+                    cfg=new Pref{Theme=ix,Folder=Path.Combine(output,"theme-test"),Nickname="FoxTest",Lite=true,Season="Зима"};
+                    var example=new Pack("Выживание","26.4.1",cfg.Folder,"",true,"theme-demo","fabric");
+                    cfg.Packs.Add(example);cfg.Active=example.Id;
+                    Go(0);await Shot("home"+ix);Go(4);await Shot("settings"+ix);Go(3);await Shot("packs"+ix);
+                                        Go(0);Click("Домик");await Shot("house"+ix);Dismiss();
+                    Go(4);Click("Классика");await Shot("classic-settings"+ix);
+                    if(cfg.Theme!=ix||cfg.Carved||JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Carved)throw new Exception("Classic");
+                    Go(0);await Shot("classic"+ix);
+                    Go(4);Click("Резные панели");
+                    if(cfg.Theme!=ix||!cfg.Carved||!JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Carved)throw new Exception("Carved");
+                }
+                Log("PASS themes");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--fox100")){
                 cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true};
-                Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Снежная");Click("Готово");
+                Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Облик");Click("Снежная");Click("Готово");
                 var f=cfg.Fox;
                 if(f.Earn(1799)||!f.Earn(1)||f.Gifts!=1)throw new Exception("timer");
                 f.Earn(19*1800);Go(0);Click("Домик");await Shot("gifts");
@@ -252,8 +374,8 @@ public partial class MainWindow
                 var legacy=JsonSerializer.Deserialize<FoxSave>(JsonSerializer.Serialize(new{Finds=new[]{1,2,3,4,5,6,7},Hat=3,Room=63,Time=555}))!;
                 if(legacy.Finds.Length!=20||legacy.Finds[6]!=7||legacy.Finds[7]!=0||legacy.Time!=555||legacy.Room!=63||legacy.Hat!=3)throw new Exception("migration");
                 Log("Migration PASS");
-                Click("Интерьер");Click("Дальше");await Shot("decor");Click("Радио");Click("Радио");
-                Click("Облик");Click("Дальше");if(f.Hat!=7)Click("Наушники");await Shot("headset");Click("Находки");await Shot("collection");
+                Click("Интерьер");await Shot("decor");Click("Радио");Click("Радио");
+                Click("Облик");if(f.Hat!=7)Click("Наушники");await Shot("headset");Click("Находки");await Shot("collection");
                 Click("Облик");if(f.Hat!=3)Click("Корона");Click("Интерьер");await Shot("room");Click("Готово");
                 if(JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Fox.Hat!=3)throw new Exception("save");
                 Go(4);await Shot("settings101");Click("Обновления");await Until(()=>Locate("Проверить обновления")?.IsEnabled==true);await Shot("update");Log(Elements<TextBlock>(popup!).FirstOrDefault(t=>t.Text.Contains("Обновлений"))?.Text??"check update screenshot");Dismiss();Go(0);f.Time=1799;session=new();counted=0;watch.Restart();Click("Домик");

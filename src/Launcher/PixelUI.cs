@@ -12,6 +12,9 @@ public partial class MainWindow
     static readonly Dictionary<string, string> Marks = new()
     {
         ["home"] = ".....##...../....####..../...######.../..###..###../.###....###./###......###/.##......##./.##.####.##./.##.####.##./.##.####.##./.##.####.##./.##########.",
+        ["snow"] = "..#..##..#../...#.##.#.../#...####...#/##...##...##/..##.##.##../.##########./.##########./..##.##.##../##...##...##/#...####...#/...#.##.#.../..#..##..#..",
+        ["rain"] = "....####..../...######.../..##....##../.##......##./##........##/############/............/..##..##..##/.##..##..##./............/..##..##..##/.##..##..##.",
+        ["storm"] = "....####..../...######.../..##....##../.##......##./##........##/#####..#####/....###...../...###....../..######..../.....##...../....##....../...##.......",
         ["menu"] = "............/############/############/............/............/############/############/............/............/############/############",
         ["get"] = ".....##...../.....##...../.....##...../..##.##.##../..########../...######.../....####..../.....##...../............/##........##/############/############",
         ["stats"] = ".........###/.........###/.........###/.....###.###/.....###.###/.....###.###/.###.###.###/.###.###.###/.###.###.###/.###.###.###/............/############",
@@ -59,10 +62,10 @@ public partial class MainWindow
     Brush brandColor => Light ? C("18476D") : accent;
     Button ControlKey(string icon, string title, Action act, bool audible = true)
     {
-        var fg = current == 0 ? Brushes.White : ink;
-        var back = current == 0 ? C("BF151C32") : surface;
+        var fg = ink;
+        var back = surface;
         var b = ButtonFor(Mark(icon, fg), act, title, back, audible);
-        b.Width = b.Height = 42;
+        b.Width = b.Height = 44;
         b.ToolTip = title;
         if (icon == "exit")
         {
@@ -74,7 +77,7 @@ public partial class MainWindow
     void Chrome()
     {
         Bar.Children.Clear();
-        var fg = current == 0 ? Brushes.White : ink;
+        var fg = ink;
         var label = current == 0 && cfg.Compact ? Line(Logo(48)) : Line(Logo(48), Gap(Type("8to1", 32, current == 0 && Light ? ink : fg), 12));
         label.HorizontalAlignment = HorizontalAlignment.Left;
         Bar.Children.Add(Gap(label, current == 0 ? (cfg.Compact ? 20 : 26) : 34));
@@ -86,16 +89,16 @@ public partial class MainWindow
         Bar.Children.Add(Gap(buttons, 0, 0, 30));
         if (current == 0)
         {
-            var skin = ButtonFor(Gap(Type("Скины", 16, Brushes.White), 13, 0, 13, 0), () => Go(8), "Скины", C("BF151C32"));
-            skin.Height = 42;
+            var skin = ButtonFor(Gap(Type("Скины", 16, ink), 13, 0, 13, 0), () => Go(8), "Скины", surface);
+            skin.Height = 44;skin.MinWidth=98;
             buttons.Children.Add(Gap(skin, 0, 0, 8));
         }
         if (current == 0)
         {
-            var sky = ButtonFor(Line(Mark(cfg.Weather == "Ясно" ? (Phase == "Ночь" ? "moon" : "sun") : "cloud", Brushes.White),
-                Gap(Text(cfg.Weather, 16, Brushes.White), 10)), WorldOptions, "Пейзаж", C("BF151C32"));
-            sky.Height = 42;
-            sky.Padding = new Thickness(12, 0, 12, 0);
+            var sky = ButtonFor(Line(Mark(cfg.Weather switch{"Снег"=>"snow","Дождь"=>"rain","Гроза"=>"storm",_=>Phase=="Ночь"?"moon":"sun"}, ink),
+                Gap(Text(cfg.Weather, 16, ink), 10)), WorldOptions, "Пейзаж", surface);
+            sky.Height = 44;sky.MinWidth=128;
+            sky.Padding = new Thickness(16, 0, 16, 0);
             sky.ToolTip = "Время суток и погода";
             buttons.Children.Add(Gap(sky, 0, 0, 8));
         }
