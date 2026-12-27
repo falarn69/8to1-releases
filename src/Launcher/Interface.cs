@@ -252,7 +252,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { waitingClose = true; clock.Stop(); TrackTime(); };
 
         auth = new AccountService(cfg.ClientId);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.12.8");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.12.9");
         Palette();
         Closed += (_, _) => { operation?.Cancel(); Quiet(); http.Dispose(); };
         PreviewKeyDown += HistoryKeys;
@@ -294,6 +294,14 @@ public partial class MainWindow : Window
         TextTrimming = TextTrimming.CharacterEllipsis
     };
     TextBlock Text(string text, double size = 16, Brush? color = null, bool bold = false) => Type(text, size, color);
+    TextBlock FittedTitle(string title, double availableWidth)
+    {
+        var label = Type(title, 24);
+        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        if (label.DesiredSize.Width > availableWidth) label.FontSize = 16;
+        label.ToolTip = title;
+        return label;
+    }
     static Image Logo(double size) => Sharp(Brand.Get(), size);
     static Image Sprite(string name, int size = 48) => Sharp(Sprites.Get(name), size);
     static StackPanel Line(params UIElement[] children)

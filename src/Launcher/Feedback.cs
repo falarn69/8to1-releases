@@ -46,15 +46,22 @@ public partial class MainWindow
         if(current==5 && note?.Task!=null)return;
         if(job==null && note==null)return;
         bool home=current==0;
-        var width=home?202:322;
+        var width = home ? (cfg.Compact ? 350 : Busy ? 214 : 264) : 350;
         var fg=home?Brushes.White:ink;
         var color=job!=null?accent:note?.Error==true?(Light&&!home?C("A02A35"):C("FF9786")):home?C("96EAC4"):Good;
         var title=Text("",15,fg);
         var line=Line(Mark(job!=null?"get":note?.Error==true?"exit":"check",color,1),Gap(title,10));
         title.MaxWidth=width-50;
         var meter=new Border{Background=color,HorizontalAlignment=HorizontalAlignment.Left,Height=3,VerticalAlignment=VerticalAlignment.Bottom};
-        var grid=new Grid{Width=width,Height=42};
-        grid.Children.Add(Gap(line,12,0,8));grid.Children.Add(meter);
+        var grid = new Grid { Width = width, MinHeight = 42 };
+        if (job == null && note is {} notice)
+        {
+            title.Text = notice.Title;
+            title.TextWrapping = TextWrapping.Wrap;
+            title.MaxHeight = 44;
+        }
+        grid.Children.Add(Gap(line, 12, 5, 8, 5));
+        grid.Children.Add(meter);
         var button=ButtonFor(grid,()=>{
             if(job!=null){Go(5);return;}
             if(note is not {} saved)return;
@@ -65,7 +72,7 @@ public partial class MainWindow
         button.Padding=new Thickness(0);
         button.HorizontalAlignment=HorizontalAlignment.Left;
         button.VerticalAlignment=VerticalAlignment.Center;
-        Bar.Children.Add(Gap(button,home?(cfg.Compact?214:368):478));
+        Bar.Children.Add(Gap(button, home ? (cfg.Compact ? 218 : 372) : 496));
         if(job!=null)
         {
             refreshIndicator=()=>{
@@ -77,8 +84,8 @@ public partial class MainWindow
         }
         else if(note is {} n)
         {
-            title.Text=n.Title;
-            button.ToolTip=n.Detail+"\nНажми для подробностей";
+
+            button.ToolTip=n.Title+"\n"+n.Detail+"\nНажми для подробностей";
             meter.Width=width;
             Transition(button,-5);
         }

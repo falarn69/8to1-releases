@@ -67,7 +67,13 @@ public partial class MainWindow
         DockPanel.SetDock(end, Dock.Right);
         d.Children.Add(end);
         var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0) };
-        col.Children.Add(Text(title, 17, ink, true));
+        var itemTitle = Text(title, 17, ink, true);
+        if (sprite == "crystal")
+        {
+            itemTitle.TextWrapping = TextWrapping.Wrap;
+            itemTitle.MaxHeight = 44;
+        }
+        col.Children.Add(itemTitle);
         col.Children.Add(Gap(Text(details, 14, muted), 0, 3));
         d.Children.Add(col);
         var b = ButtonFor(d, fn, title + " · " + action, panel);
@@ -226,7 +232,7 @@ public partial class MainWindow
             state.Cached.Clear();state.SelectedProject="";state.Offset=0;state.Scroll=0;
         }
         var row=Line(Mark("search",muted),Gap(q,12,0,8));
-        q.Width=246;
+        q.Width=target == null ? 246 : 208;
         s.Children.Add(Gap(row,0,0,0,12));
         var categories=Line();
         s.Children.Add(Gap(categories,0,0,0,12));
@@ -253,8 +259,9 @@ public partial class MainWindow
             string title = project.GetProperty("title").ToString();
             string author = project.GetProperty("author").ToString();
             string slug = Uri.EscapeDataString(project.GetProperty("slug").ToString());
-            var name = Type(title, 23);
-            name.ToolTip = title;
+            var name = FittedTitle(title, 466);
+            name.TextWrapping = TextWrapping.Wrap;
+            name.MaxHeight = 44;
             var head=new DockPanel();
             var icon=new Grid{Width=54,Height=54};
             var backup=Sprite(kind=="modpack"?"chest":kind=="resourcepack"?"grass":"crystal",48);
@@ -523,8 +530,8 @@ public partial class MainWindow
             }
         }
         row.Children.Add(ActionButton("Найти", Find, true));
-        var choose=ActionButton(target==null?"Выбрать сборку":"Для  /  "+target.Name,()=>PickCatalogPack(selected));
-        choose.MaxWidth=242;
+        var choose=ActionButton(target==null?"Выбрать сборку":target.Name,()=>PickCatalogPack(selected));
+        choose.MaxWidth=282;
         choose.ToolTip=target==null?"Выбрать сборку":target.Name+"  /  Сменить сборку";
         row.Children.Add(Gap(choose,12));
         refreshFilter=()=>choose.Visibility=selected=="modpack"?Visibility.Collapsed:Visibility.Visible;

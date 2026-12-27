@@ -40,6 +40,97 @@ public partial class MainWindow
             throw new Exception("Timeout");
         }
         try{
+            if(Environment.GetCommandLineArgs().Contains("--layout-review")){
+                var issues = new HashSet<string>();
+                async Task Review(string title, bool capture=true){
+                    await Task.Delay(45);
+                    Root.UpdateLayout();
+                    foreach(var node in Elements<FrameworkElement>(popup??Root)){
+                        if(!node.IsVisible || node.ActualWidth==0 || node.ActualHeight==0)continue;
+                        var pos=node.TranslatePoint(new Point(),Root);
+                        if(pos.Y<0 || pos.Y>=648)continue;
+                        var clip=System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(node);
+                        if(clip!=null && clip.Bounds.Width+1<node.ActualWidth && node is not ScrollViewer){
+                            var hint=Elements<TextBlock>(node).FirstOrDefault()?.Text;
+                            if(hint!=null)issues.Add($"{title} clip {node.GetType().Name} {pos.X:F0},{pos.Y:F0} {node.ActualWidth:F0}>{clip.Bounds.Width:F0} {hint}");
+                        }
+                        if(node is Button btn && (pos.X < -1 || pos.X+btn.ActualWidth>1153))
+                            issues.Add($"{title} outside {AutomationProperties.GetName(btn)}");
+                        if(node is not TextBlock t||t.Text==""||t.TextWrapping!=TextWrapping.NoWrap)continue;
+                        var copy=new TextBlock{Text=t.Text,FontFamily=t.FontFamily,FontSize=t.FontSize,FontWeight=t.FontWeight};
+                        copy.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+                        if(copy.DesiredSize.Width>t.ActualWidth+2)
+                            issues.Add($"{title} trim {pos.X:F0},{pos.Y:F0} {copy.DesiredSize.Width:F0}>{t.ActualWidth:F0} {t.Text}");
+                    }
+                    File.WriteAllLines(Path.Combine(output,"issues.txt"),issues);
+                    if(capture)await Shot(title);
+                }
+                cfg=new Pref{Theme=1,Folder=Path.Combine(output,"layout-test"),Nickname="FoxTest123456789",Lite=true,Season="Зима",Weather="Снег",Sky="Ночь"};
+                Directory.CreateDirectory(cfg.Folder);
+                Go(0);await Review("empty");
+                var layoutId=Guid.NewGuid().ToString("N");
+                var demo=new Pack("Выживание с друзьями","1.21.1",Instance(cfg.Folder,layoutId),"",true,layoutId,"fabric","0.16.14");
+                Directory.CreateDirectory(demo.Folder);cfg.Packs.Add(demo);SelectPack(demo);
+                Go(0);await Review("main");
+                var hero=Elements<Button>(Root).First(b=>b.Tag is "hero");
+                hero.Content=Line(Mark("play", onAccent), Gap(Type("Играть", 24, onAccent), 16));
+                var glow=(Border)hero.Template.FindName("Glow",hero);
+                glow.BorderBrush=(Brush)FindResource("Highlight");glow.BorderThickness=new Thickness(2);
+                glow.Background=C("19FFFFFF");await Review("hover");
+                Click("Свернуть меню");await Review("compact");Click("Развернуть меню");
+                Click("Играть с другом");await Review("coop");Dismiss();
+                Click("Домик");Click("Облик");await Review("house");
+                Click("Интерьер");await Review("interior");Click("Находки");await Review("finds");Click("Готово");
+                Go(4);await Review("settings");
+                foreach(var (label,testId) in new[]{("Профиль","profile"),("Пейзаж","weather"),("Свои звуки","sounds"),("О 8to1","about"),("Обновления","updates")}){
+                    Click(label);await Review(testId);Dismiss();
+                }
+                WorldOptions();Click("День");Click("Лето");Click("Ясно");Click("Готово");Go(0);await Review("day");
+                WorldOptions();Click("Ночь");Click("Зима");Click("Готово");
+                Go(13);await Review("friends");Click("Вход");await Review("login");
+                Go(8);await Review("skin");if(Locate("Библиотека")!=null){Click("Библиотека");await Review("gallery");Click("Закрыть");}
+                Click("Ely.by");await Review("ely");Click("Отмена");Click("В игру");await Review("skinTarget");Dismiss();
+                Go(3);await Review("packs");Click("Архив");await Review("archive");Click("Закрыть");Manage(demo);await Review("pack");
+                foreach(var category in new[]{"Шейдеры","Ресурспаки","Датапаки","Моды"}){
+                    Click(category);await Review("pack-"+category);
+                }
+                PackTools(demo);await Review("extra");Dismiss();
+                Diagnostics(demo);await Review("diagnostics");Dismiss();
+                Backups(demo);await Review("backup");Dismiss();
+                PackOptions(demo);await Review("tools");Dismiss();
+                Performance(demo);await Task.Delay(1500);await Review("boost");Dismiss();
+                Edit(demo,0);await Review("editor");StartPack("Новая сборка");await Review("intro");
+                Click("Далее  /  Версия игры");await Task.Delay(1100);await Review("pick");
+                Go(1);await Task.Delay(900);await Review("versions");
+                foreach(var filterName in new[]{"Бета","Альфа","Снапшоты","Релизы","Forge","NeoForge","Fabric"}){
+                    if(Locate(filterName) is {IsEnabled:true}){Click(filterName);await Review("filter-"+filterName);}
+                }
+                Go(2);await Task.Delay(1800);await Review("catalog");
+                foreach(var (label,testId) in new[]{("Датапаки","data"),("Шейдеры","shaders"),("Ресурспаки","resources"),("Готовые сборки","modpacks")}){
+                    if(Locate(label)==null){Log("Missing "+label);continue;}
+                    Click(label);await Task.Delay(1300);await Review(testId);
+                }
+                Go(5);
+                cfg.Resume.Add(new(demo.Id,"mod","Тестовая загрузка"));Go(5);
+                Click("Тестовая загрузка · Продолжить");await Review("resume");Click("Закрыть");cfg.Resume.Clear();
+                Work("Проверка очереди",async (pr,ct)=>{pr.Report(("Проверка отмены",75));await Task.Delay(15000,ct);return "";});
+                Work("Следующая задача",(_,_)=>Task.FromResult("Готово"));
+                await Review("queue");Click("Отменить");await Until(()=>!Busy);
+                if(finished[0].State!="Готово"||finished[1].State!="Отменено")throw new Exception("queue");
+                await Review("done");finished.Clear();
+                Notify("Не удалось проверить сборку","Проверка размеров",true);Go(5);await Review("downloads");Go(6);await Review("favorites");Go(7);await Review("stats");
+                Step(false);if(current!=6)throw new Exception("back");Step(true);if(current!=7)throw new Exception("forward");
+                for(int ix=0;ix<themes.Length;ix++)foreach(bool carved in new[]{true,false}){
+                    Go(4);Click(themes[ix].Split()[0]);Click(carved?"Резные панели":"Классика");
+                    var stored=JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!;
+                    if(stored.Theme!=ix||stored.Carved!=carved)throw new Exception("settings persistence");
+                    cfg.Weather="Ясно";
+                    foreach(int testId in new[]{0,3,4,5,6,7,8,11,13}){
+                        Go(testId);await Review($"theme{ix}-{carved}-{testId}",testId==0||testId==4);
+                    }
+                }
+                Log("PASS layout");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--coop110")){
                 var key=Guid.NewGuid().ToString("N");var p110=new Pack("Дом","1.12.2",Instance(output,key),"",false,key,"forge");
                 Directory.CreateDirectory(p110.Folder);cfg.Packs.Add(p110);SelectPack(p110);Go(0);await Shot("home110");Click("Играть с другом");await Shot("modes110");Click("Я создаю мир");await Until(()=>LanSupport.Check(p110.Folder));Dismiss();

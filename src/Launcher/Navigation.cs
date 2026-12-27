@@ -82,7 +82,7 @@ public partial class MainWindow
         }
         if(current!=0)
         {
-            var home=ButtonFor(Line(ItemArt(23,28),Gap(Text("Главная",15,color),9)),()=>Go(0),"На главную",fill);
+            var home=ButtonFor(Line(NavSymbol(false, color),Gap(Text("Главная",15,color),9)),()=>Go(0),"На главную",fill);
             home.Height=44;home.MinWidth=166;home.Padding=new Thickness(21,0,21,2);
             nav.Children.Add(home);
         }

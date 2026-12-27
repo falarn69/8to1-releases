@@ -88,7 +88,8 @@ public partial class MainWindow
     {
         var body=Dialog("Архив сборок",790);
         body.Children.Add(Explain("Верни сборку в библиотеку, чтобы открыть её миры или восстановить ZIP через «Копии миров»."));
-        var list=List(body,300);
+        var list=List(body,cfg.Archived.Count==0 ? 56 : 300);
+        body.Children.Add(Gap(ActionButton("Закрыть", Dismiss), 0, 12));
         if(cfg.Archived.Count==0)list.Children.Add(Gap(Text("Здесь пока пусто.",16,muted),0,16));
         foreach(var p in cfg.Archived.AsEnumerable().Reverse())
         {

@@ -94,12 +94,13 @@ public partial class MainWindow
             }
             if(list.Children.Count==0) list.Children.Add(Explain(stars?"Нет подходящих скинов в избранном.":"Такого скина пока нет. Добавь PNG или найди ник через Ely.by."));
         }
+        body.Children.Add(Gap(ActionButton("Закрыть", Dismiss), 0, 12));
         search.TextChanged+=(_,_)=>Refresh();
         Refresh();
     }
 
     static readonly HttpClient ElyClient=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false})
-    {DefaultRequestHeaders={{"User-Agent","8to1-Launcher/0.12.8"}}};
+    {DefaultRequestHeaders={{"User-Agent","8to1-Launcher/0.12.9"}}};
 
     static async Task<byte[]> ElySkin(string name)
     {
@@ -149,7 +150,7 @@ public partial class MainWindow
             catch(Exception e){status.Text=e is InvalidDataException?e.Message:"Не удалось скачать скин. Попробуй позже.";}
             finally{nick.IsEnabled=get.IsEnabled=true;}
         },true);
-        body.Children.Add(get);
+        body.Children.Add(Line(get, Gap(ActionButton("Отмена", Dismiss), 10)));
         body.Children.Add(Gap(status,0,10));
         nick.Focus();
     }

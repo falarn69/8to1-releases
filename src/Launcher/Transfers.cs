@@ -135,6 +135,7 @@ public partial class MainWindow
                         InstallAddon(pack, r.Project, r.Title, r.Type, pack.Folder, r.Version);
                 }, true), 0, 0, 10));
                 buttons.Children.Add(ActionButton("Забыть", () => { cfg.Resume.Remove(r); Save(); Go(5); }));
+                buttons.Children.Add(Gap(ActionButton("Закрыть", Dismiss), 10));
                 box.Children.Add(Gap(buttons, 0, 16));
             }));
         }
@@ -167,7 +168,10 @@ public partial class MainWindow
             var note = Text("", 16, muted);
             group.Children.Add(Gap(note, 0, 9, 0, 13));
             var meter = new Border { Height = 10, Background = accent, HorizontalAlignment = HorizontalAlignment.Left };
-            group.Children.Add(new Border { Background = surface, Child = meter });
+            var track = new Border { Background = surface, Child = meter };
+            group.Children.Add(track);
+            void UpdateMeter() => meter.Width = track.ActualWidth * Math.Clamp(task.Percent, 0, 100) / 100;
+            track.SizeChanged += (_, _) => UpdateMeter();
             refreshJobs = () =>
             {
                 if (task != activeJob) return;
@@ -179,7 +183,7 @@ public partial class MainWindow
                 speed.Visibility=speed.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
                 note.Text = stopping ? "Отмена…" : (task.Percent < 0 ? "" : $"{task.Percent:0}%   /   ") + task.Detail;
                 note.ToolTip = task.Detail;
-                meter.Width = task.Percent < 0 ? 0 : task.Percent * 10.08;
+                UpdateMeter();
             };
             refreshJobs();
             list.Children.Add(Gap(Box(group), 0, 0, 0, 14));

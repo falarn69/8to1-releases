@@ -18,23 +18,8 @@ public partial class MainWindow
         catch (Exception e) { MessageBox.Show("Не удалось открыть приложение.\n" + e.Message); }
     }
 
-    static Image DuoIcon(){
-        var pixels=new Pixels(18,18);
-        void Player(int x,int y,uint hair,uint fringe,uint skin,uint shirt,uint trim){
-            void R(int a,int b,int w,int h,uint color)=>pixels.Rect(x+a,y+b,w,h,color);
-            const uint edge=0x171629;
-            R(1,0,9,10,edge);R(0,9,11,5,edge);
-            R(2,1,7,7,skin);R(2,1,7,2,hair);R(2,2,2,2,hair);
-            R(3,1,4,1,fringe);R(6,3,3,1,hair);
-            R(3,5,5,1,0xfff5df);R(4,5,1,1,edge);R(7,5,1,1,edge);
-            R(4,7,3,1,0xb05e46);R(1,10,9,3,shirt);R(2,10,7,1,trim);
-            R(4,9,3,2,skin);R(5,11,1,1,trim);
-            R(2,12,1,1,trim);R(8,12,1,1,trim);
-        }
-        Player(7,0,0x9c4527,0xffb453,0xffc28a,0x9553bc,0xe29fff);
-        Player(0,4,0x4c2933,0x946041,0xe9a475,0x087d99,0x64f5ef);
-        return Sharp(pixels.Image(),32);
-    }
+    Image NavSymbol(bool pair, Brush color) => Mark(pair ? "navPair" : "navHouse", color);
+
     void Home()
     {
         sceneKey = CurrentScene;
@@ -58,13 +43,13 @@ public partial class MainWindow
             var color = selected ? onAccent : ink;
             var content = Line();
             bool duo=icon=="duo";
-            UIElement glyph = duo?DuoIcon():icon=="home"?ItemArt(23,32):icon is "chest" or "grass" or "crystal" ? Sprite(icon, 36) : Mark(icon, color);
+            UIElement glyph = (duo||icon=="home")?NavSymbol(duo, color):icon is "chest" or "grass" or "crystal" ? Sprite(icon, 36) : Mark(icon, color);
             var slot = new Grid { Width = 42 };
             slot.Children.Add(glyph);
             content.Children.Add(slot);
             if (!small) content.Children.Add(Gap(duo?(FrameworkElement)new Viewbox{Child=Text(name,16,color),MaxWidth=151,StretchDirection=StretchDirection.DownOnly}:Text(name,16,color),8));
-            var b = ButtonFor(content, click, name, selected ? accent : duo ? surface : Brushes.Transparent);
-            if((!selected&&!duo)||!cfg.Carved)b.Style = (Style)FindResource("RailKey");
+            var b = ButtonFor(content, click, name, selected ? accent : Brushes.Transparent);
+            b.Style = (Style)FindResource("RailKey");
             b.Height = 44;
             b.HorizontalContentAlignment = small ? HorizontalAlignment.Center : HorizontalAlignment.Left;
             b.Padding = new Thickness(small ? 0 : 9, 0, 0, 0);
@@ -105,7 +90,7 @@ public partial class MainWindow
         DockPanel.SetDock(arrow, Dock.Right);
         row.Children.Add(arrow);
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        labels.Children.Add(Type(OfficialMode ? "Minecraft Launcher" : active?.Name ?? "Новая сборка", 24, ink));
+        labels.Children.Add(FittedTitle(OfficialMode ? "Minecraft Launcher" : active?.Name ?? "Новая сборка", 292));
         labels.Children.Add(Gap(Text(OfficialMode ? "Официальный режим" : active == null ? "Выбери версию Java Edition" : active.Version + "  /  " + Loader(active), 16, muted), 0, 4));
         row.Children.Add(labels);
         var select = ButtonFor(row, () => { if (OfficialMode) ChooseMode(false); else if(active!=null)Manage(active);else Go(3); }, "Выбор сборки");
@@ -121,7 +106,8 @@ public partial class MainWindow
             else if (active == null) Go(3);
             else RunGame(active, Installed(active));
         }, action, accent);
-        if(Season=="Зима")launch.Tag="hero";launch.IsEnabled = !running;
+        if (Season == "Зима") launch.Tag = "hero";
+        launch.IsEnabled = !running;
         launch.Height = 64;
         if(active!=null&&!OfficialMode){
             var coop=ActionButton("С другом",()=>PlayTogether());

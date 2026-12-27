@@ -130,7 +130,7 @@ public partial class MainWindow
         bool selected=p.Id==cfg.Active, ready=Installed(p);
         var stack=new StackPanel();
         var head=new DockPanel();
-        var status=Badge(ready?"Готова":"Игра не скачана",ready);
+        var status=Badge(ready?"Готова":"Не скачана",ready);
         DockPanel.SetDock(status,Dock.Right);head.Children.Add(status);
         if(cfg.Covers.TryGetValue(p.Id,out var cover))head.Children.Add(Gap(CoverImage(cover,64),0,0,12));
         else

@@ -371,7 +371,7 @@ public partial class MainWindow
             for(int j=0;j<3;j++){
                 int k=j;
                 var b=ActionButton(labels[k],()=>{tab=k;message="";Draw();},tab==k);
-                b.Width=170;tabs.Children.Add(Gap(b,0,0,8));
+                b.Width=170;tabs.Children.Add(Gap(b,0,0,j==labels.Length-1?0:8));
             }
             int[] items=tab==0?wear:tab==1?decor:all;
             int columns=tab==0?4:5;
@@ -383,7 +383,7 @@ public partial class MainWindow
                 for(int j=0;j<coats.Length;j++){
                     int k=j;
                     var pick=ButtonFor(Sharp(Camp.Fox(true,k),72),()=>{f.Coat=k;message="Окрас   /   "+coats[k];Save();Draw();},coats[j],f.Coat==j?accent:surface);
-                    pick.Width=126;pick.Height=84;pick.ToolTip=coats[j];row.Children.Add(Gap(pick,0,0,8));
+                    pick.Width=126;pick.Height=84;pick.ToolTip=coats[j];row.Children.Add(Gap(pick,0,0,j==coats.Length-1?0:8));
                 }
             }
             StackPanel? line=null;
@@ -415,7 +415,7 @@ public partial class MainWindow
                 var tile=ButtonFor(card,()=>Toggle(i),label,owned?surface:panel);
                 tile.Height=height;tile.Width=width;
                 tile.ToolTip=label+"   /   "+(!owned?"Найди в подарке":chosen?"Убрать":FoxSave.HatId(i)>0?"Надеть":"Поставить");
-                line!.Children.Add(Gap(tile,0,0,tab==0?8:7));
+                line!.Children.Add(Gap(tile,0,0,pos%columns==0?0:tab==0?8:7));
             }
             if(tab==0){
                 var clear=ButtonFor(Text("Снять",16,ink),()=>{f.Hat=0;message="Аксессуар снят";Save();Draw();},"Снять",surface);

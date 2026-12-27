@@ -60,10 +60,11 @@ public sealed class Timber : FrameworkElement
                 }
             }
         }
-        if(hero){
+        if(hero && w>=128 && h>=42){
             var snow=Paint(Color.FromRgb(255,244,227));
-            R(9,0,44,3,snow);R(15,3,5,3,snow);R(33,3,3,2,snow);
-            R(w-65,0,57,3,snow);R(w-27,3,6,3,snow);
+            // Keep the snow on the face, inside the hover and focus borders.
+            R(12,4,42,3,snow);R(16,7,5,3,snow);R(33,7,3,2,snow);
+            R(w-65,4,53,3,snow);R(w-27,7,6,3,snow);
         }
     }
 }
