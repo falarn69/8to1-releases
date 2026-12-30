@@ -180,6 +180,7 @@ public partial class MainWindow
             }))),Gap(ActionButton("Подарок",()=>FoxGift(i=>SocialWork(async()=>{
                 await api.Change("letters",new{bond=b.id,kind="gift",body="Лисья почта   /   "+things[i],attachment=i.ToString()});Dismiss();refreshFriends?.Invoke();
             }))),8),Gap(ActionButton("Играть",()=>PlayTogether()),8)),0,12,0,12));
+            d.Children.Add(Gap(ActionButton("Лисья почта",()=>FoxLetter(api,b,Name(b))),0,0,0,12));
             d.Children.Add(Text("Код   "+Code(Peer(b))));d.Children.Add(Gap(Explain(Status(b),accent),0,8));
             d.Children.Add(Gap(Explain("При удалении переписка исчезнет у обоих. Блокировка скроет чат и запретит новые заявки до разблокировки."),0,14));
             d.Children.Add(Gap(Line(ActionButton("Удалить",()=>Modify(b,"delete")),Gap(ActionButton("Заблокировать",()=>Modify(b,"block")),8),Gap(ActionButton("Назад",Dismiss),8)),0,18));
@@ -196,7 +197,14 @@ public partial class MainWindow
                 bool own=m.author==api.Me;
                 var bubble=new StackPanel{MaxWidth=480};
                 bubble.Children.Add(Text((own?api.Login!:Name(b))+"   "+m.sent.ToLocalTime().ToString("HH:mm"),16,own?accent:muted));
-                bubble.Children.Add(Gap(Explain(m.body,ink),0,4));
+                if(m.kind==null && ReadCard(m.body) is {} cardData){
+                    if(!own && cardData.Joined && cfg.Fox.JourneyEnd>0 && cardData.End==cfg.Fox.JourneyEnd &&
+                        cardData.Route==cfg.Fox.JourneyRoute && cfg.Fox.JourneyCompanion==""){
+                        cfg.Fox.JourneyCompanion=Name(b);Save();
+                    }
+                    bubble.Children.Add(Gap(Explain(cardData.Caption,ink),0,4));
+                    bubble.Children.Add(Gap(ActionButton("Открыть открытку",()=>ViewFoxCard(api,b,Name(b),cardData,own)),0,6));
+                }else bubble.Children.Add(Gap(Explain(m.body,ink),0,4));
                 if(m.kind is "photo" or "gift")bubble.Children.Add(Gap(ActionButton(m.kind=="photo"?"Открыть снимок":"Посмотреть подарок",()=>SocialWork(()=>AttachmentDialog(api,m))),0,6));
                 if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?(!own&&m.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)?SteamAccept:"Принять"):"Скачать сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
                 if(m.project is {Length:8} project)bubble.Children.Add(Gap(ActionButton("Смотреть в Modrinth",()=>BrowsePacks(project,m.body)),0,6));

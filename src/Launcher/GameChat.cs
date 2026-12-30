@@ -204,7 +204,7 @@ public partial class MainWindow
                         var mine=msg.author==api.Me;
                         var bubble=new StackPanel{MaxWidth=440};
                         bubble.Children.Add(Text((mine?"Ты":"Друг")+"   "+msg.sent.ToLocalTime().ToString("HH:mm"),16,mine?accent:muted));
-                        bubble.Children.Add(Gap(Explain(msg.body,ink),0,6));
+                        bubble.Children.Add(Gap(Explain(ReadCard(msg.body) is {} foxCard ? foxCard.Caption+"   /   Открой в лаунчере" : msg.body,ink),0,6));
                         if(msg.kind=="join")bubble.Children.Add(Gap(ActionButton(mine?(msg.body.StartsWith("Напрямую")?"Связь":"Скопировать адрес"):msg.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)?SteamAccept:"Принять",async ()=>{
                             try{
                                 var parts=(await api.Read<Attachment>("letters?select=attachment&id=eq."+msg.id)).Single().attachment.Split('\n');

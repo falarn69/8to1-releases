@@ -1,7 +1,7 @@
 using System.Windows.Media.Imaging;
 namespace LauncherLab;
 
-internal static class Camp
+internal static partial class Camp
 {
     internal static BitmapSource Fire(int phase)
     {
@@ -30,7 +30,7 @@ internal static class Camp
         return p.Image();
     }
 
-    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false,int step=-1)
+    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false,int step=-1,int extraWear=0,int stretch=0,int ears=0)
     {
         var p = new Pixels(40, 40);
         void B(int x, int y, int w, int h, uint c) => p.Rect(x, y, w, h, c);
@@ -39,6 +39,10 @@ internal static class Camp
             1=>(0x899fbeu,0xe0f3ffu,0xffffffu,0xf5ffffu),
             2=>(0x38334eu,0x514b68u,0xd6c6bdu,0x77718fu),
             3=>(0xcf791cu,0xffbf22u,0xfff5b2u,0xffe96du),
+            4=>(0xaf6339u,0xe9a868u,0xffedcbu,0xffcd86u),
+            5=>(0x55647du,0xa8bbd2u,0xf5fcffu,0xdbe7fau),
+            6=>(0x387987u,0x71d6cbu,0xe2fff7u,0xadffecu),
+            7=>(0x3e337bu,0x7763c1u,0xe3deffu,0xab9aeau),
             _=>(0xd45520u,0xf47d27u,0xffe6adu,0xffac43u)};
         B(2, 29, 33, 2, 0x221f34);
         B(5, 31, 24, 1, 0x221f34);
@@ -70,15 +74,29 @@ internal static class Camp
                 B(x+dx+1,30-lift,2,1,cream);
             }
         }
-        int top = awake ? 10 : 13;
+        // A waking fox reaches both forepaws forward and raises its haunches.
+        if (stretch > 0)
+        {
+            B(18,16-stretch,9,3+stretch,ink);
+            B(19,17-stretch,7,3+stretch,orange);
+            B(20,17-stretch,5,1,light);
+            B(8-2*stretch,27,11+2*stretch,3,cream);
+            B(7-2*stretch,28,5,3,ink);
+            B(14-stretch,28,5,3,ink);
+        }
+        DrawFoxGear(p,extraWear,wag);
+        int top = awake ? 10+2*stretch : 13;
         void H(int x, int dy, int w, int h, uint color) => B(x, top + dy, w, h, color);
         H(3, 3, 17, 10, ink);
         H(5, 12, 12, 2, ink);
         foreach (int x in new[] { 4, 15 })
         {
-            H(x, -2, 4, 6, ink);
-            H(x + 1, 0, 2, 4, orange);
-            H(x + 1, 2, 2, 2, 0xa53832);
+            int flick = (x == 4 ? -1 : 1) == ears ? ears : 0;
+            int lift = Math.Abs(flick);
+            H(x, 0, 4, 4, ink);
+            H(x+flick, -2+lift, 4, 4, ink);
+            H(x+flick+1, 0, 2, 3, orange);
+            H(x+1, 2, 2, 2, 0xa53832);
         }
         H(4, 4, 15, 7, orange);
         H(5, 4, 13, 1, light);
@@ -98,6 +116,16 @@ internal static class Camp
         H(8, 9, 5, 2, cream);
         H(9, 9, 3, 2, ink);
         H(10, 11, 1, 1, ink);
+        if((extraWear & 4)!=0){
+            H(15,0,3,4,0xb32e55);H(19,0,3,4,0xe75074);H(18,1,1,2,0xffd376);
+        }
+        if((extraWear & 32)!=0){
+            H(4,3,15,2,0x3f53ab);H(6,3,10,1,0x8ddcfa);
+        }
+        if(coat==7){H(5,5,1,1,0xffefb9);H(15,5,1,1,0xffefb9);B(23,19,1,3,0xffdf8b);B(22,20,3,1,0xffdf8b);}
+        if((extraWear & 8)!=0){
+            H(11,13,9,1,0xba3453);H(13,14,3,2,0xf7a027);H(13,14,2,1,0xffeb83);H(14,16,1,1,ink);
+        }
         if(hat==4){
             H(4,2,15,2,0x347351);for(int i=0;i<4;i++){H(5+i*4,1-i%2,3,3,i%2==0?0xff8597u:0xfff0ccu);H(6+i*4,2-i%2,1,1,0xfcb94c);}
         }

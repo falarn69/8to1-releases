@@ -454,6 +454,40 @@ public partial class MainWindow
                 }
                 Log("PASS themes");return;
             }
+            if(Environment.GetCommandLineArgs().Contains("--fox130")){
+                cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true,Season="Зима",Sky="Ночь",Theme=1};
+                CheckFoxProgress();
+                Go(0);await Shot("door");Click("Погладить лису");Click("Домик");await Shot("hub");
+                Click("Гардероб");Click("Рюкзак");Click("Бант");Click("Песочная");await Shot("wardrobe");
+                if(cfg.Fox.Coat!=4||cfg.Fox.ExtraWear!=5)throw new Exception("wardrobe");
+                FoxHouse();Click("Комната");await Shot("room-editor");
+                FoxHouse();Click("Забота");await Shot("care");
+                FoxHouse();Click("Достижения");await Shot("achievements");
+                FoxHouse();Click("Фото и звук");await Shot("photo");
+                FoxHouse();Click("Книга находок");await Shot("book");
+                FoxHouse();Click("Экспедиции");await Shot("trips");Click("Лес");await Shot("away");
+                var f130=cfg.Fox;
+                var card130=ReadCard(WriteCard(FoxCard(f130,true)))!;
+                if(card130.End!=f130.JourneyEnd||card130.Visitor().ExtraWear!=5||ReadCard(Postmark+"?")!=null)throw new Exception("card");
+                if(social!=null){
+                    ViewFoxCard(social,new Social.Bond(Guid.Empty,Guid.Empty,Guid.Empty,true,null),"Игрок",card130,false);
+                    await Shot("postcard");
+                    Click("Позвать на главную");await Shot("guest");
+                }
+                f130.JourneyEnd=FoxNow-1;
+                FoxJourneys();Click("Забрать находки");await Shot("claim");
+                if(!f130.HasFind(20))throw new Exception("claim");
+                Go(0);await Shot("guests");
+                cfg.Lite=false;cfg.Season="Лето";cfg.Sky="День";cfg.Theme=0;Go(0);await Shot("summer");FoxHouse();await Shot("lightroom");
+                Array.Fill(cfg.Fox.Finds, 1);
+                Array.Fill(cfg.Fox.BonusFinds, 1);
+                FoxHouse();Click("Книга находок");
+                Click("Домик");await Shot("items1");
+                Click("Вещи и походы");await Shot("items2");
+                Click("Сезоны и облик");await Shot("items3");
+                Click("Интерьер и игры");await Shot("items4");
+                Log("PASS fox130");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--fox100")){
                 cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true};
                 Go(0);await Shot("home");Click("Погладить лису");Click("Домик");await Shot("den");Click("Облик");Click("Снежная");Click("Готово");

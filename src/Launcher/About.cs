@@ -56,6 +56,7 @@ public partial class MainWindow
         catch{Continue();return;}
         if(popup!=owner||!IsLoaded||waitingClose)return;
         if(latest==null){Continue();return;}
+        FoxParcel();
         state.Text="Доступна 8to1 "+latest.Version+". Для обновления скачай MSI, закрой лаунчер и открой установщик.";
         buttons.Children.Clear();
         buttons.Children.Add(ActionButton("Скачать "+latest.Version,()=>{Dismiss();Open(latest.Url);},true));
@@ -93,7 +94,7 @@ public partial class MainWindow
                 var found=await FindRelease(token.Token);
                 download=found?.Url;
                 status.Text=found==null?"Обновлений нет.":"Доступна версия "+found.Version+". Скачай MSI, закрой 8to1 и открой файл.";
-                if(found!=null)check.Content=Text("Скачать "+found.Version,16,onAccent);
+                if(found!=null){FoxParcel();check.Content=Text("Скачать "+found.Version,16,onAccent);}
             }catch{status.Text="Не удалось проверить версии. Открой «Выпуски».";}
             finally{check.IsEnabled=true;}
         };

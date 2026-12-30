@@ -198,5 +198,6 @@ public partial class MainWindow
             fire.BeginAnimation(Image.SourceProperty, loop);
         }
         PlaceFox(sky);
+        PlaceGuestFox(sky);
     }
 }
