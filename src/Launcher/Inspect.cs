@@ -454,6 +454,88 @@ public partial class MainWindow
                 }
                 Log("PASS themes");return;
             }
+            if(Environment.GetCommandLineArgs().Contains("--smart140"))
+            {
+                cfg=new Pref{Folder=Path.Combine(output,"qa140"),Nickname="QA",Lite=true,Theme=1,Carved=true};
+                Go(3);await Shot("packs140");Click("Собрать за меня");
+                var request140=Elements<TextBox>(popup!).First();
+                request140.Text="Природа, деревни, рюкзак, мини-карта и оптимизация";
+                await Shot("builder140");
+                Click("Подобрать моды");
+                await Until(()=>Locate("Только создать")!=null||Locate("Изменить запрос")!=null,110);
+                await Shot("preview140");
+                Click("Только создать");
+                var test=ActivePack!;
+                Log("Selected: "+string.Join(", ",cfg.PlannedMods[test.Id].Values));
+                Preflight(test,()=>throw new Exception("queue ignored"));
+                await Until(()=>Locate("Скачать моды и зависимости")!=null);
+                Click("Закрыть");
+                Log("PASS queue warning");
+                var mods140=Directory.CreateDirectory(Path.Combine(test.Folder,"mods")).FullName;
+                void Jar140(string name)
+                {
+                    using var zip=ZipFile.Open(Path.Combine(mods140,name),ZipArchiveMode.Create);
+                    using var output140=new StreamWriter(zip.CreateEntry("fabric.mod.json").Open());
+                    output140.Write("{\"id\":\"samplemod\",\"depends\":{\"fabric-api\":\"*\"}}");
+                }
+                Jar140("test1.jar");Jar140("test2.jar");
+                var scan=CheckPack(test);
+                if(!scan.Issues.Any(x=>x.Error)||!scan.Issues.Any(x=>x.Project=="P7dR8mSH"))throw new Exception("metadata");
+                Manage(test);await Shot("manage140");
+                var logs140=Directory.CreateDirectory(Path.Combine(test.Folder,"crash-reports"));
+                File.WriteAllText(Path.Combine(logs140.FullName,"crash-test.txt"),"java.lang.OutOfMemoryError: Java heap space");
+                string hint140=ExitHint(test,DateTime.UtcNow.AddSeconds(-5));
+                if(!hint140.Contains("ОЗУ")||ExitHint(test,DateTime.UtcNow.AddDays(1)).Contains("ОЗУ"))throw new Exception("stale");
+                Diagnose(test,hint140);await Until(()=>Locate("Отключить")!=null);await Shot("health140");
+                Click("Отключить");Click("Применить");
+                await Until(()=>!Busy&&Locate("История")!=null);
+                if(CheckPack(test).Files.Count!=1)throw new Exception("disable");
+                Click("История");await Shot("history140");Click("Откатить исправление");Click("Применить");
+                await Until(()=>!Busy&&Locate("История")!=null);
+                if(CheckPack(test).Files.Count!=2)throw new Exception("restore");
+                Log("PASS repair and restore");
+                Click("Установить зависимость");Click("Применить");
+                await Until(()=>!Busy,80);
+                if(finished.First().Failed)throw new Exception(finished.First().Detail);
+                await Until(()=>Locate("История")!=null);
+                if(CheckPack(test).Issues.Any(i=>i.Project=="P7dR8mSH"))throw new Exception("install dependency");
+                Log("PASS dependency repair");
+                Dismiss();
+                var fresh=Guid.NewGuid().ToString("N");
+                var target140=test with{Id=fresh,Folder=Instance(cfg.Folder,fresh),Name="Test downloads"};
+                cfg.Packs.Add(target140);
+                cfg.PlannedMods[fresh]=new(cfg.PlannedMods[test.Id]);
+                Manage(target140);
+                DownloadPlanned(target140);
+                await Until(()=>!Busy,180);
+                if(finished.First().Failed)throw new Exception(finished.First().Detail);
+                var actual=CheckPack(target140,true);
+                Log("Real downloads: "+actual.Files.Count+" / "+string.Join(", ",actual.Issues.Select(i=>i.Message)));
+                if(actual.Files.Count<2||actual.Issues.Any(x=>x.Error))throw new Exception("install");
+                if(actual.Issues.Count>0)throw new Exception("Unexpected mod warnings");
+                cfg.Theme=0;cfg.Carved=false;Go(3);
+                Manage(target140);await Shot("ready140");
+                bool proceeded=false;
+                Preflight(target140,()=>proceeded=true);
+                await Until(()=>proceeded);
+                StatsFor(target140).Failures=2;
+                Preflight(target140,()=>throw new Exception("preflight bypass"));
+                await Until(()=>Locate("Запустить всё равно")!=null);await Shot("safe140");
+                Click("Закрыть");
+                Dismiss();
+                var forge140=test with{Id=fresh,ModLoader="forge",Fabric=false,Folder=Instance(Path.Combine(output,"forge140"),fresh)};
+                var fdir=Directory.CreateDirectory(Path.Combine(forge140.Folder,"mods")).FullName;
+                using(var archive=ZipFile.Open(Path.Combine(fdir,"sample.jar"),ZipArchiveMode.Create))
+                using(var writer=new StreamWriter(archive.CreateEntry("META-INF/mods.toml").Open()))
+                    writer.Write("[[mods]]\nmodId=\"sample\"\n[[dependencies.sample]]\nmodId=\"architectury\"\nmandatory=true\n");
+                if(!CheckPack(forge140).Issues.Any(i=>i.Project=="lhGA9TYQ"))throw new Exception("Forge dependency");
+                File.WriteAllText(Path.Combine(fdir,"broken.jar"),"test");
+                if(!CheckPack(forge140).Issues.Any(i=>i.File=="broken.jar"&&i.Error))throw new Exception("damaged archive");
+                if(!Health.Analyze("UnsupportedClassVersionError").Contains("Java")||
+                    !Health.Analyze("GLFW error 65542").Contains("OpenGL")||
+                    !Health.Analyze("ShaderCompileException").Contains("шейдер"))throw new Exception("crash category");
+                Log("PASS smart140");return;
+            }
             if(Environment.GetCommandLineArgs().Contains("--fox130")){
                 cfg=new Pref{Folder=Path.Combine(output,"qafox"),Nickname="FoxTest",Lite=true,Season="Зима",Sky="Ночь",Theme=1};
                 CheckFoxProgress();

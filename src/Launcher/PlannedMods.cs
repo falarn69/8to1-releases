@@ -29,6 +29,29 @@ public partial class MainWindow
         if(!cfg.PlannedMods.TryGetValue(pack.Id,out var mods))cfg.PlannedMods[pack.Id]=mods=new();
         if(mods.TryAdd(project,title) && !TrySave()){mods.Remove(project);return;}
         changed();
+        CheckPlannedMod(pack,project,title);
+    }
+
+    async void CheckPlannedMod(Pack pack,string project,string title)
+    {
+        try
+        {
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var choices=await ModInstaller.Choices(project,pack.Version,pack.Kind,timeout.Token);
+            if(!Planned(pack,project)||!cfg.Packs.Contains(pack)||!IsLoaded)return;
+            if(choices.Length==0)
+            {
+                Notify(title,"Нет файла для "+Loader(pack)+" "+pack.Version+". Убери мод из очереди или выбери другую сборку.",true);
+                return;
+            }
+            var suggestion=Suggestions(pack).FirstOrDefault(m=>m.Project==project);
+            if(suggestion!=null && BlockReason(suggestion,LocalJars(pack)) is {} reason)
+                Notify(title,reason+". Проверь список модов перед загрузкой.",true);
+        }
+        catch(Exception e)
+        {
+            if(Planned(pack,project)&&IsLoaded)Notify(title,"Совместимость будет проверена при скачивании. "+SafeMessage(e),true);
+        }
     }
 
     void PlannedRows(StackPanel items,Pack p)

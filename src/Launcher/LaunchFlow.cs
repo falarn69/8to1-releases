@@ -194,7 +194,7 @@ public partial class MainWindow
         return msg;
     }
 
-    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false,HostPlan? host=null,bool steamHost=false,bool lanHost=false)
+    void RunGame(Pack p, bool play, bool? applySkin = null, Invite? invite=null,bool checkedUpdates=false,HostPlan? host=null,bool steamHost=false,bool lanHost=false,bool scanned=false)
     {
         if (play && Busy) { Notice("Идёт загрузка","Дождись завершения загрузок перед запуском."); return; }
         if(invite?.DirectSecret is {} key){
@@ -220,6 +220,11 @@ public partial class MainWindow
             prompt.Children.Add(Explain($"В сборке «{p.Name}» выбранный скин для {player} ещё не настроен. Установим CustomSkinLoader с Modrinth и сохраним скин на этом ПК. При несовместимости можно запустить игру без изменений."));
             prompt.Children.Add(Gap(Line(ActionButton("Применить и играть",()=>{Dismiss();RunGame(p,true,true,invite,true,host,steamHost,lanHost);},true),
                 Gap(ActionButton("Играть как есть",()=>{Dismiss();RunGame(p,true,false,invite,true,host,steamHost,lanHost);}),10)),0,20));
+            return;
+        }
+        if(play&&!scanned&&!p.Standalone&&p.Kind!="vanilla")
+        {
+            Preflight(p,()=>RunGame(p,true,applySkin,invite,true,host,steamHost,lanHost,true));
             return;
         }
         SelectPack(p);
@@ -251,30 +256,9 @@ public partial class MainWindow
     }
     static string ExitHint(Pack p, DateTime since)
     {
-        string path = Path.Combine(p.Folder, "logs", "latest.log");
-        string fallback = "Проверь файлы сборки и последние установленные моды.";
-        string hint = fallback;
-        try
-        {
-            if (File.GetLastWriteTimeUtc(path) < since) return fallback + "\nСвежего журнала игры нет.";
-            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            input.Position = Math.Max(0, input.Length - 131072);
-            using var reader = new StreamReader(input);
-            var tail = reader.ReadToEnd();
-            bool Has(string term) => tail.Contains(term, StringComparison.OrdinalIgnoreCase);
-            if (Has("OutOfMemoryError") || Has("Java heap space"))
-                hint = "Java не хватило памяти. Проверь лимит ОЗУ в разделе «Оптимизация» и попробуй уменьшить дальность.";
-            else if (Has("UnsupportedClassVersionError"))
-                hint = "Версия Java не подходит. Проверь версию игры и требования последних модов.";
-            else if (Has("Incompatible mods found") || Has("ModResolutionException") || Has("Missing mandatory dependencies"))
-                hint = "Загрузчик сообщил о конфликте модов или недостающей зависимости. Проверь версии модов и загрузчика.";
-            else if (Has("GLFW error 65542") || Has("Failed to create window"))
-                hint = "Не удалось создать окно игры. Проверь драйвер видеокарты и поддержку OpenGL.";
-            else if (Has("ModLoadingException") || Has("MixinApplyError"))
-                hint = "Ошибка при загрузке мода. Попробуй отключить последние моды в редакторе сборки.";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return hint + "\n\nЖурнал игры: " + path;
+        try { return Health.Crash(p,since); }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException)
+        { return "Не удалось прочитать журнал. Проверь доступ к папке сборки."; }
     }
     async void Observe(Process child, Pack p)
     {
@@ -289,7 +273,7 @@ public partial class MainWindow
             lastGameExit=child.ExitCode;
             TrackTime(true, child.ExitCode);
             if (child.ExitCode != 0 && IsLoaded && popup == null)
-                Notice("Игра закрылась с кодом " + child.ExitCode, ExitHint(p, started));
+                Diagnose(p, "Код выхода " + child.ExitCode + "   /   " + ExitHint(p, started));
         }
         catch (InvalidOperationException) { }
         finally { if (game == child){ directLife?.Cancel();StopGameChat();game = null;playingPack=playingVersion=null;SignalPresence();} child.Dispose(); }

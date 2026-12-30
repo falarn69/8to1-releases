@@ -178,24 +178,7 @@ public partial class MainWindow
     {
         var today=DateTime.Today;
         var decoration=new Pixels(24,30);
-        if(today is { Month: 12, Day: >= 20 } or { Month: 1, Day: <= 10 })
-        {
-            decoration.Rect(10,24,4,6,0x54283d);
-            for(int tier=0;tier<3;tier++)
-            for(int row=0;row<8;row++)
-            {
-                int radius=1+tier*2+row*3/4;
-                int y=5+tier*6+row;
-                decoration.Rect(12-radius,y,radius*2,1,0x183e3f);
-                decoration.Rect(12-radius,y,radius,1,0x267461);
-                if(row<4)decoration.Rect(12-radius,y,2,1,0xc0eadd);
-            }
-            decoration.Rect(11,0,2,6,0xffd26e);
-            decoration.Rect(9,2,6,2,0xffef9d);
-            foreach(var (x,y) in new[]{(10,9),(14,13),(8,16),(13,19),(5,23),(17,22)})
-                decoration.Rect(x,y,2,2,x%2==0?0xff7954u:0xffe26du);
-        }
-        else if(today is {Month:10,Day:>=24})
+        if(today is {Month:10,Day:>=24})
         {
             decoration.Rect(12,13,3,7,0x603432);
             decoration.Rect(5,17,14,13,0xc9582d);

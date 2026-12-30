@@ -252,7 +252,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { waitingClose = true; clock.Stop(); TrackTime(); };
 
         auth = new AccountService(cfg.ClientId);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.13.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.14.0");
         Palette();
         Closed += (_, _) => { operation?.Cancel(); Quiet(); http.Dispose(); };
         PreviewKeyDown += HistoryKeys;

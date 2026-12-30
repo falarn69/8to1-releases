@@ -84,7 +84,7 @@ internal static partial class GameEngine
         {
             Timeout = TimeSpan.FromMinutes(3)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.13.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.14.0");
         return client;
     }
     private static string Token(string value)
@@ -294,7 +294,7 @@ internal static partial class GameEngine
                 {
                     Session = makeSession(),
                     GameLauncherName = "8to1",
-                    GameLauncherVersion = "0.13.0",
+                    GameLauncherVersion = "0.14.0",
                     MinimumRamMb = min,
                     MaximumRamMb = max
                 };

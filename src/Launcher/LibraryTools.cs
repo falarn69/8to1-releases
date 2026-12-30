@@ -13,6 +13,12 @@ public sealed class PlayStats
     public int Runs { get; set; }
     public DateTime Last { get; set; }
     public int? ExitCode { get; set; }
+    public int Failures { get; set; }
+    public DateTime Success { get; set; }
+    public Dictionary<string,string>? Working { get; set; }
+    public Dictionary<string,string>? Seen { get; set; }
+    public List<string> Changes { get; set; } = [];
+    public string? RestoreId { get; set; }
 }
 
 public partial class MainWindow
@@ -40,7 +46,14 @@ public partial class MainWindow
         if(cfg.Fox.Earn(elapsed-counted))Notify("Лиса принесла подарок","Открой домик на главной.");
         session.Seconds += elapsed - counted;
         counted = elapsed;
-        if (completed) { session.ExitCode = code; watch.Stop(); session = null; }
+        if (completed)
+        {
+            session.ExitCode = code;
+            if(code==0){session.Success=DateTime.Now;session.Working=session.Seen;session.Failures=0;}
+            else session.Failures++;
+            watch.Stop();
+            session = null;
+        }
         Save();
         if (IsLoaded && !waitingClose && popup == null && (current == 7 || current == 0 && completed) && operation == null) Go(current);
     }
@@ -65,7 +78,7 @@ public partial class MainWindow
         s.Children.Add(tiles);
         s.Children.Add(Gap(Text("Последние запуски через 8to1", 24), 0, 22, 0, 10));
         var list = List(s, 236);
-        foreach (var p in cfg.Packs.Where(p => cfg.History.ContainsKey(p.Id)).OrderByDescending(p => cfg.History[p.Id].Last))
+        foreach (var p in cfg.Packs.Where(p => cfg.History.GetValueOrDefault(p.Id)?.Runs>0).OrderByDescending(p => cfg.History[p.Id].Last))
         {
             var h = cfg.History[p.Id];
             var note = h == session ? "В игре" : h.ExitCode is null ? "Сеанс прерван" : h.ExitCode == 0 ? "Завершено" : "Код выхода " + h.ExitCode;
@@ -96,6 +109,7 @@ public partial class MainWindow
             buttons.Children.Add(Gap(ActionButton("Отчёт",()=>ExportReport(p)),8));
             buttons.Children.Add(Gap(ActionButton("Закрыть", Dismiss), 10));
             body.Children.Add(Gap(buttons, 0, 22));
+            body.Children.Add(Gap(ActionButton("Разобрать ошибки",()=>Diagnose(p)),0,10));
         }
         catch (Exception e) { Notice("Ошибка диагностики", SafeMessage(e)); }
     }

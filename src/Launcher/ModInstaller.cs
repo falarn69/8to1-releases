@@ -22,7 +22,7 @@ internal static class ModInstaller
     })
     {
         Timeout = TimeSpan.FromSeconds(45),
-        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.13.0 (Modrinth installer)" } }
+        DefaultRequestHeaders = { { "User-Agent", "8to1-Launcher/0.14.0 (Modrinth installer)" } }
     };
 
     // folder is an instance root except for datapacks, where it must be a
@@ -104,6 +104,17 @@ internal static class ModInstaller
             var f = Primary(v, "mod");
             return new ModChoice(v.id, f.filename, v.version_type, f.size, v.dependencies.Count(d => d.dependency_type == "required"),v.dependencies.Where(d=>d.dependency_type=="required" && d.project_id!=null).Select(d=>d.project_id!).Distinct().ToArray());
         }).ToArray();
+    }
+
+    internal sealed record Recommendation(string Project,string Filename,long Size,int Dependencies);
+    internal static async Task<Recommendation?> Recommend(string slug,string game,string loader,CancellationToken ct)
+    {
+        var plan=new Plan("",game,loader,new Progress<string>(),ct);
+        var release=(await plan.Versions(Id(slug),"mod")).FirstOrDefault();
+        if(release==null)return null;
+        var file=Primary(release,"mod");
+        Validate(release,file,"mod");
+        return new Recommendation(release.project_id,file.filename,file.size,release.dependencies.Count(d=>d.dependency_type=="required"));
     }
 
     static string Id(string value) =>

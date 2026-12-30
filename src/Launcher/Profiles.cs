@@ -87,11 +87,14 @@ public partial class MainWindow
         var top=Line(ActionButton("Создать сборку",()=>StartPack(),true),
             Gap(ActionButton("Сборки Modrinth",()=>CatalogFor("modpack")),8),
             Gap(ActionButton("Импорт .mrpack",ImportFile),8));
-        var query=Field(route.Query,"Поиск по названию или версии");query.Width=146;
-        top.Children.Add(Gap(Text("Поиск",15,muted),28,0,10));top.Children.Add(query);top.Children.Add(Gap(ActionButton("Архив",ArchivedProfiles),12));
+        top.Children.Add(Gap(ActionButton("Собрать за меня",()=>SmartBuilder(),true),8));
+        s.Children.Add(top);
+        top=Gap(Line(),0,10);
+        var query=Field(route.Query,"Поиск по названию или версии");query.Width=330;
+        top.Children.Add(Gap(Text("Поиск",15,muted),0,0,10));top.Children.Add(query);top.Children.Add(Gap(ActionButton("Архив",ArchivedProfiles),12));
         s.Children.Add(top);
         s.Children.Add(Gap(Text("У каждой сборки свои моды и миры. Нажми «Открыть», чтобы изменить состав сборки.",16,muted),0,15,0,16));
-        var list=List(s,370);
+        var list=List(s,320);
         void Draw()
         {
             list.Children.Clear();
@@ -162,6 +165,12 @@ public partial class MainWindow
         if (ready)
             actions.Children.Add(Gap(ActionButton("Проверить файлы", () => RunGame(p, false)), 8));
         actions.Children.Add(Gap(ActionButton("С другом",()=>Together(p)),8));
+        if(!p.Standalone&&!historical)
+        {
+            var badge=ActionButton("Диагностика",()=>Diagnose(p));
+            actions.Children.Add(Gap(badge,8));
+            HealthBadge(p,badge);
+        }
         header.Children.Add(actions);
         s.Children.Add(Box(header, 20));
         if (historical)
@@ -263,7 +272,7 @@ public partial class MainWindow
                                             throw new IOException("Ссылка вместо файла мода.");
                                         File.Move(f, active ? f + ".disabled" : f[..^9], false);
                                         Dismiss();
-                                        Files(key);
+                                        Manage(p);
                                     }
                                     catch (Exception e) { Notice("Мод не изменён", SafeMessage(e)); }
                                 }

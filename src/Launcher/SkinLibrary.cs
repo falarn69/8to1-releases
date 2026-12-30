@@ -100,7 +100,7 @@ public partial class MainWindow
     }
 
     static readonly HttpClient ElyClient=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false})
-    {DefaultRequestHeaders={{"User-Agent","8to1-Launcher/0.13.0"}}};
+    {DefaultRequestHeaders={{"User-Agent","8to1-Launcher/0.14.0"}}};
 
     static async Task<byte[]> ElySkin(string name)
     {
