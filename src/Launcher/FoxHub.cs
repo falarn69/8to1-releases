@@ -78,11 +78,12 @@ public partial class MainWindow
             btn.HorizontalContentAlignment=HorizontalAlignment.Left;
             btn.Padding=new Thickness(16,0,6,0);
             btn.Width=259;
-            btn.Height=68;
+            btn.Height=56;
             return btn;
         }
-        void Row(Button a,Button b)=>shelf.Children.Add(Gap(Line(a,Gap(b,10)),0,0,0,10));
+        void Row(Button a,Button b)=>shelf.Children.Add(Gap(Line(a,Gap(b,10)),0,0,0,8));
         Row(Tile("Забота",0,FoxCare),Tile(returned?"Забрать находку":f.JourneyEnd>0?"В пути":"Экспедиции",11,FoxJourneys,true));
+        Row(Tile("Мини-игры",12,FoxGames),Tile("Альбом",24,FoxAlbum));
         Row(Tile("Гардероб",4,FoxWardrobe),Tile("Комната",21,RoomEditor));
         Row(Tile("Книга находок",2,FoxBook),Tile("Достижения",6,FoxAchievements));
         Row(Tile("В гости",22,FoxFriends),Tile("Фото и звук",19,()=>FoxPreferences(scene)));

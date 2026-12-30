@@ -260,7 +260,20 @@ internal static partial class GameEngine
             if (!Complete(profile, paths.Library, game, id)) throw new InvalidDataException("Не все файлы загрузчика установлены. Повтори проверку.");
         }
         var model = JsonNode.Parse(await File.ReadAllTextAsync(profile, ct))!.AsObject();
-        if (model["jar"]?.ToString() != game)
+        var changed = model["jar"]?.ToString() != game;
+        // The classpath uses the base game jar even when version_name is the loader ID.
+        if (model["arguments"]?["jvm"] is JsonArray jvm)
+        {
+            for (int index = 0; index < jvm.Count; index++)
+            {
+                if (jvm[index] is not JsonValue value || !value.TryGetValue<string>(out var arg)
+                    || !arg.StartsWith("-DignoreList=", StringComparison.Ordinal)
+                    || !arg.Contains("${version_name}.jar", StringComparison.Ordinal)) continue;
+                jvm[index] = arg.Replace("${version_name}.jar", game + ".jar");
+                changed = true;
+            }
+        }
+        if (changed)
         {
             model["jar"] = game;
             await StoreAsync(profile, model.ToJsonString(), ct);

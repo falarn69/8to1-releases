@@ -179,7 +179,7 @@ public partial class MainWindow
                 ContentFiles.Record(share102.Folder,[mod102]);
                 var encoded=await Manifest(share102);Log("manifest "+encoded.Length);
                 await b.Change("letters",new{bond=pair102.id,body="Сборка",kind="pack",attachment=encoded});
-                await Until(()=>Locate("Скачать сборку")!=null,12);Click("Скачать сборку");
+                await Until(()=>Locate("Открыть сборку")!=null,12);Click("Открыть сборку");
                 await Until(()=>Locate("Скачать")!=null,12);await Shot("download");
                 Dismiss();
                 await a.Change("bonds?id=eq."+pair102.id,null,System.Net.Http.HttpMethod.Delete);
@@ -235,6 +235,17 @@ public partial class MainWindow
                     await guest120.Change("letters",new{bond=pair120.id,kind="gift",body="Подарок",attachment="2"});
                     if((await owner120.Read<Social.Letter>("letters?bond=eq."+pair120.id)).Length!=1)throw new Exception("Gift");
                     Log("PASS GIFT");
+                    var sound150=VoicePrefix+Convert.ToBase64String(Enumerable.Repeat((byte)128,MaxVoice).ToArray());
+                    await guest120.Change("letters",new{bond=pair120.id,kind="photo",body=VoiceTitle,attachment=sound150});
+                    var echo150=await owner120.Read<Attachment>("letters?select=attachment&kind=eq.photo&bond=eq."+pair120.id);
+                    if(echo150.Single().attachment!=sound150)throw new Exception("Media");
+                    Log("PASS voice envelope");
+                    var post150=library120[0].GetProperty("id").GetGuid();
+                    await owner120.Change("rpc/groups12",new{op="reset",r});
+                    await owner120.Change("rpc/groups12",new{op="pin",r,t=post150});
+                    var round150=(await guest120.Change("rpc/groups12",new{op="view",r})).Deserialize<Lobby>()!;
+                    if(round150.pin!=post150||round150.members.Any(m=>m.ready))throw new Exception("round");
+                    Log("PASS lobby");
                     Log("PASS GROUP PACK");Click("Участники");await Shot("members120");Log("PASS");
                 }finally{
                     await owner120.Change("rpc/groups12",new{op="delete",r});
@@ -453,6 +464,186 @@ public partial class MainWindow
                     if(cfg.Theme!=ix||!cfg.Carved||!JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Carved)throw new Exception("Carved");
                 }
                 Log("PASS themes");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--fox160"))
+            {
+                cfg=new Pref{Folder=Path.Combine(output,"qa160"),Nickname="QA",Theme=1,Lite=true,Season="Зима"};
+                var fox=cfg.Fox;
+                fox.Name="Рыжая";
+                void CheckPanel()
+                {
+                    Root.UpdateLayout();
+                    foreach(var b in Elements<Button>(popup!).Where(b=>b.IsVisible))
+                    {
+                        var pt=b.TranslatePoint(new Point(),Root);
+                        if(pt.X<0||pt.Y<0||pt.X+b.ActualWidth>1153||pt.Y+b.ActualHeight>649)
+                            throw new Exception("Outside: "+AutomationProperties.GetName(b));
+                    }
+                }
+                for(int index=0;index<themes.Length;index++)
+                foreach(bool carved in new[]{true,false})
+                {
+                    cfg.Theme=index;cfg.Carved=carved;Palette();Go(0);FoxHouse();CheckPanel();
+                    Click("Мини-игры");CheckPanel();
+                    if(carved&&index==1)await Shot("games160");
+                    Click("Рыбалка");CheckPanel();Click("Мини-игры");
+                    Click("Раскопки");CheckPanel();Click("Мини-игры");
+                    Click("Поиск клада");CheckPanel();Click("Мини-игры");Click("В домик");
+                    Click("Комната");Click("Мебель");CheckPanel();Click("Готово");
+                    Click("Альбом");CheckPanel();Dismiss();
+                }
+                Log("PASS themes x 2");
+                cfg.Theme=1;cfg.Carved=true;Palette();Go(0);FoxHouse();
+                if(!fox.MoveAnchor(0,94,258)||!fox.MoveAnchor(1,226,240)||fox.MoveAnchor(0,170,250))
+                    throw new Exception("Plan collision");
+                var layout=fox.FloorPlan;
+                var visit160=ReadCard(WriteCard(FoxCard(fox)))!.Visitor();
+                if(!visit160.FloorPlan.SequenceEqual(layout))throw new Exception("Postcard plan");
+                fox.FloorPlan=[1,1,1,1,1,1];
+                if(!fox.FloorPlan.SequenceEqual(layout))throw new Exception("Bad plan");
+                Click("Комната");Click("Мебель");await Shot("move160");
+                Click("Стиль");Click("Хвоя");Click("Сланец");Click("Вернуть");
+                if(fox.Wall!=0||fox.Floor!=0||!fox.FloorPlan.SequenceEqual(layout))throw new Exception("Reset");
+                Click("Готово");Click("Мини-игры");Click("Рыбалка");await Shot("lake160");
+                Click("Тянуть");
+                await Until(()=>Elements<TextBlock>(popup!).Any(t=>t.Text=="Клюёт! Тяни!"),8);
+                Click("Тянуть");await Shot("fish160");
+                if(fox.GamesWon!=1||fox.CaughtFirefly!=false)throw new Exception("Fishing");
+                Click("Мини-игры");Click("Раскопки");
+                var pairs=Elements<Button>(popup!).Where(b=>b.Tag is int).GroupBy(b=>(int)b.Tag)
+                    .Select(g=>g.Select(AutomationProperties.GetName).ToArray()).ToArray();
+                Click(pairs[0][0]);Click(pairs[1][0]);
+                foreach(var pair in pairs){Click(pair[0]);Click(pair[1]);}
+                await Shot("dig160");
+                Click("Мини-игры");Click("Поиск клада");
+                var target=Elements<Button>(popup!).Single(b=>b.Tag is 1);
+                Click(AutomationProperties.GetName(Elements<Button>(popup!).First(b=>b.Tag is 0)));
+                await Shot("treasure160");
+                Click(AutomationProperties.GetName(target));
+                Click("Мини-игры");Click("Светлячки");
+                for(int hit=0;hit<3;hit++)Click("Светлячок");
+                if(fox.GamesWon!=4||fox.CaughtFirefly!=true||fox.Memories.Count!=4||fox.Nature!=2||fox.Trust!=4)
+                    throw new Exception("Mini games");
+                Click("К лисе");Click("В домик");Click("Альбом");await Shot("album160");
+                var saved=JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Fox;
+                if(saved.GamesWon!=4||saved.Memories.Count!=4||saved.Nature!=2||!saved.FloorPlan.SequenceEqual(layout))
+                    throw new Exception("Save reload");
+                for(int n=0;n<55;n++){saved.Learn(3);saved.Remember("Session "+n,21);}
+                if(saved.Memories.Count!=48||saved.Nature!=3||saved.Habits.Length!=12)throw new Exception("History");
+                var id160=Guid.NewGuid().ToString("N");
+                var pack160=new Pack("Полёт","1.21.1",Instance(cfg.Folder,id160),"",false,id160);
+                cfg.Packs.Add(pack160);
+                var shots160=Directory.CreateDirectory(Path.Combine(pack160.Folder,"screenshots"));
+                playingPack=id160;gameStartedUtc=DateTime.UtcNow.AddMinutes(-10);
+                File.Copy(Path.Combine(output,"lake160.png"),Path.Combine(shots160.FullName,"test.png"));
+                RememberSession(120);playingPack=null;
+                if(MemoryPhoto(fox.Memories[0])==null||MemoryPhoto(fox.Memories[0] with{Picture="../other.png"})!=null)
+                    throw new Exception("Album photo");
+                FoxAlbum();CheckPanel();await Shot("picture160");
+                var card160=FoxCard(fox) with {Name="СамаяХитраяЯЯЯ",Collection=(1UL<<56)-1,End=FoxNow+60,Route=2};
+                if(ReadCard(WriteCard(card160))?.Visitor().FloorPlan.SequenceEqual(layout)!=true)
+                    throw new Exception("Full postcard");
+                if(social!=null)
+                {
+                    ViewFoxCard(social,new Social.Bond(Guid.Empty,Guid.Empty,Guid.Empty,true,null),"Тест",card160,false);
+                    CheckPanel();await Shot("visit160");Click("В альбом");
+                    if(fox.Memories[0].Visit==null)throw new Exception("Visit album");
+                }
+                Log("PASS Fox 160");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--firefly"))
+            {
+                cfg=new Pref{Folder=Path.Combine(output,"qaFly"),Nickname="QA",Lite=true,Theme=1};
+                Go(0);
+                FoxPlay();
+                await Shot("firefly");
+                var bug=Locate("Светлячок")!;
+                var sprite=(BitmapSource)((Image)bug.Content).Source;
+                var rgba=new byte[sprite.PixelWidth*sprite.PixelHeight*4];
+                sprite.CopyPixels(rgba,sprite.PixelWidth*4,0);
+                if(rgba[3]!=0 || !rgba.Where((_,i)=>i%4==3).Any(a=>a>0&&a<255))throw new Exception("Glow alpha");
+                for(int hit=0;hit<3;hit++)
+                {
+                    var x=Canvas.GetLeft(bug);
+                    if(x<0||x+bug.ActualWidth>584||Canvas.GetTop(bug)+bug.ActualHeight>108)throw new Exception("Bounds");
+                    Click("Светлячок");
+                    if(hit<2&&x==Canvas.GetLeft(bug))throw new Exception("Move");
+                }
+                await Shot("firefly-done");
+                if(bug.IsVisible||Locate("Ещё раз")?.IsVisible!=true)throw new Exception("Finish");
+                Click("Ещё раз");
+                Root.UpdateLayout();
+                if(Locate("Светлячок")?.IsVisible!=true)throw new Exception("Replay");
+                Click("К лисе");
+                if(Locate("Светлячки")==null)throw new Exception("Return");
+                Log("PASS Firefly");return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--test150"))
+            {
+                cfg=new Pref{Folder=Path.Combine(output,"qa150"),Nickname="QA",Lite=true,Theme=3,Carved=true};
+                Go(3);
+                var user150=Guid.NewGuid();var friend150=Guid.NewGuid();
+                var pin150=Guid.NewGuid();
+                var lobby150=new Lobby("owner",3,pin150,[
+                    new(user150,"Snow", "owner",false,false,null),new(friend150,"Fox","member",true,false,null)],
+                    [new(pin150,user150,"Сборка  /  Тайга  /  1.20.1",DateTimeOffset.UtcNow,true,null,0)]);
+                PartyPanel(()=>lobby150,user150,()=>{},()=>{},_=>{},value=>lobby150=lobby150 with
+                    {members=[lobby150.members[0] with{ready=value},lobby150.members[1]]},
+                    ()=>lobby150=lobby150 with{epoch=4,members=lobby150.members.Select(m=>m with{ready=false}).ToArray()});
+                await Shot("party150");Click("Я готов");
+                await Until(()=>Locate("Не готов")!=null,3);
+                Click("Сбросить");
+                await Until(()=>Locate("Я готов")!=null,3);
+                if(lobby150.epoch!=4||lobby150.members.Any(m=>m.ready))throw new Exception("Reset lobby");
+                Click("Закрыть");
+                var card150=new PlayerCard("Строим город у озера","Тайга","Искра",1,2,1,18,4);
+                if(ReadPlayerCard(EncodeCard(card150))!=card150)throw new Exception("Card");
+                PlayerPanel("Snow",card150);await Shot("card150");Dismiss();
+                EditPlayerCard(_=>{},3600);await Shot("edit150");Dismiss();
+                DuoPanel("Snow",3800);await Shot("duo150");Dismiss();
+                var samples150=Enumerable.Repeat((byte)128,MaxVoice).ToArray();
+                if(VoiceWave(samples150).Length!=MaxVoice+44||VoicePrefix.Length+Convert.ToBase64String(samples150).Length>180000)
+                    throw new Exception("Voice encoding");
+                VoicePanel("Snow",_=>{},samples150);await Shot("voice150");Dismiss();
+                var id150=Guid.NewGuid().ToString("N");
+                var pack150=new Pack("Тайга","1.20.1",Instance(cfg.Folder,id150),"",false,id150,"vanilla");
+                cfg.Packs.Add(pack150);cfg.Active=id150;
+                Directory.CreateDirectory(pack150.Folder);
+                var payload150=await Manifest(pack150);
+                var spec150=InspectShare(Convert.FromBase64String(payload150));
+                if((await Differences(pack150,spec150,default)).Count!=0)throw new Exception("False mismatch");
+                var folder150=Directory.CreateDirectory(Path.Combine(pack150.Folder,"mods"));
+                File.WriteAllText(Path.Combine(folder150.FullName,"test.jar"),"sample");
+                if((await Differences(pack150,spec150,default)).Count!=1)throw new Exception("Missed mismatch");
+                SyncPanel(payload150);Click("Тайга   /   Vanilla 1.20.1");
+                await Until(()=>Locate("Отдельная копия")!=null,4);
+                await Shot("compare150");Dismiss();
+                DirectAccept("8to1-direct-v1\n1.12.2\nforge\n"+new string('A',64)+"\nreserve",
+                    new Social.Letter(friend150,"Test",DateTimeOffset.UtcNow,null,pin150,"join"),pin150);
+                await Shot("invite150");Dismiss();
+                if(SteamKind(("10.1.2.3:20002\n1.12.2\nsteam-p2p").Split('\n'))!="forge")throw new Exception("Steam");
+                foreach(var steam150 in SteamBuilds.Keys)
+                {
+                    var game150=pack150 with{Version=steam150.Version,ModLoader=steam150.Kind};
+                    if(SteamKind(SteamPayload(game150,"10.1.2.3:20002").Split('\n'))!=game150.Kind)
+                        throw new Exception("Steam kind");
+                }
+                var log150=Directory.CreateDirectory(Path.Combine(pack150.Folder,"logs"));
+                var steamLog=Path.Combine(log150.FullName,"latest.log");
+                File.WriteAllText(steamLog,"[System] [CHAT] [multiplayer] World open: 10.1.2.3:20002\n");
+                if(SteamWorld(pack150,DateTime.UtcNow.AddSeconds(-5))==null)throw new Exception("Steam address");
+                File.AppendAllText(steamLog,"[multiplayer] World closed\n");
+                if(SteamWorld(pack150,DateTime.UtcNow.AddSeconds(-5))!=null)throw new Exception("Stale world");
+                if(InviteCaption("Напрямую с резервом",true)!="Связь"||InviteCaption("Игра",true)!="Скопировать адрес"
+                    ||InviteCaption("Напрямую",false)!="Принять")throw new Exception("Invite actions");
+                Log("PASS UI and Steam invite");
+                using var limit150=new CancellationTokenSource(45000);
+                await Task.Run(()=>DirectSelfTest.Run(limit150.Token));
+                Log("PASS Direct");
+                await Task.Run(()=>DirectSelfTest.EarlyDisconnect(limit150.Token));
+                Log("PASS early disconnect");
+                await Task.Run(()=>DirectSelfTest.Relay(limit150.Token));
+                Log("PASS Relay");return;
             }
             if(Environment.GetCommandLineArgs().Contains("--smart140"))
             {

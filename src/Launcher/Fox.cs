@@ -105,6 +105,12 @@ public partial class MainWindow
             case 20:for(int u=1;u<16;u+=2)R(u,4,1,9,cream);Boxed(0,5,16,7,red);R(2,6,12,5,gold);R(3,7,10,3,wood);Star(8,8,sun);break;
             case 21:R(7,0,2,4,dark);Boxed(5,2,6,4,oak);Boxed(3,4,10,10,gold);R(2,5,12,2,dark);R(5,7,6,5,0xff842e);R(6,7,4,5,sun);R(7,8,2,4,cream);R(3,12,10,2,wood);R(5,14,6,1,dark);R(4,4,6,1,gold);break;
             case 22:Boxed(1,6,14,9,0x9e2841);R(2,8,11,5,red);Boxed(0,4,16,5,red);R(1,5,13,1,pink);R(6,5,4,9,gold);R(7,5,1,9,sun);Boxed(2,0,5,5,gold);Boxed(9,0,5,5,gold);R(6,2,4,3,gold);R(4,2,1,1,wood);R(11,2,1,1,wood);break;
+            case 24:
+                Boxed(1,2,14,13,wood);Boxed(3,0,12,14,cream);
+                R(5,2,8,8,blue);R(5,4,8,4,sea);R(10,3,2,2,sun);
+                R(5,7,8,3,green);R(6,6,3,2,green);R(6,11,6,1,oak);
+                R(1,4,4,1,gold);R(1,9,4,1,gold);
+                break;
             case 23:Sprite(
 "..........xxx...",
 ".......xx.xcx...",
@@ -188,6 +194,7 @@ public partial class MainWindow
             if(f.Gifts<1)return;
             var id=f.Open();lastGifts=f.Gifts;
             message=(f.Finds[id]==1?"Новая находка   /   ":"Получено   /   ")+things[id];
+            f.Remember("Подарок   /   "+things[id],id);
             FoxClaimed(id);
             tab=2;Save();FoxSound("gift");Draw();Clock();
         }
@@ -203,7 +210,8 @@ public partial class MainWindow
             }
             DrawFooter();
             if(tab==3){
-                heading.Text="Доверие  "+f.Trust+"   /   Находки  "+f.FoundTotal()+" из "+FoxSave.TotalFinds;
+                heading.Text=NatureNames[f.Nature]+"   /   Доверие "+f.Trust+"   /   Находки "+f.FoundTotal()+" из "+FoxSave.TotalFinds;
+                heading.ToolTip=NatureHints[f.Nature];
                 FoxHub(shelf,scene,arrived);
                 return;
             }

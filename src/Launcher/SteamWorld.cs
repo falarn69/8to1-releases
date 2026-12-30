@@ -46,12 +46,13 @@ public partial class MainWindow
             if(address!=null)return address;
             if(!WorldBridge.Active(child)||!Directory.EnumerateFiles(Path.Combine(pack.Folder,"mods"),"multiplayer-*.jar").Any())
                 throw new IOException("Перезапусти сборку через «С другом» → Steam.");
-            using var timeout=new CancellationTokenSource(20000);
+            using var timeout=new CancellationTokenSource(40000);
             await WorldBridge.Open(child,timeout.Token);
-            for(int i=0;i<35&&game==child&&!child.HasExited;i++){
+            for(int i=0;i<100&&game==child&&!child.HasExited;i++){
                 await Task.Delay(250,timeout.Token);
                 address=SteamWorld(pack,gameStartedUtc);
                 if(address!=null)return address;
+                if(i%10==0 && !SteamOpen())throw new IOException("Steam закрылся. Открой Steam и перезапусти сборку.");
             }
             throw new IOException("Steam не выдал адрес. Проверь вход в Steam и попробуй открыть мир через Esc.");
         }catch(OperationCanceledException){throw new IOException("Steam не ответил вовремя. Повтори приглашение.");}
@@ -75,13 +76,13 @@ public partial class MainWindow
     }
     static string? SteamWorld(Pack pack,DateTime started){
         var path=System.IO.Path.Combine(pack.Folder,"logs","latest.log");
-        if(File.GetLastWriteTimeUtc(path)<started)return null;
+        if(!File.Exists(path)||File.GetLastWriteTimeUtc(path)<started)return null;
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
         stream.Position=Math.Max(0,stream.Length-262144);
         using var reader=new StreamReader(stream);
         string? address=null;
         while(reader.ReadLine() is {} line){
-            if(line.Contains("Stopping server")||line.Contains("LAN fallback")||line.Contains("Starting integrated minecraft server"))address=null;
+            if(line.Contains("Stopping server")||line.Contains("LAN fallback")||line.Contains("Stopping integrated server")||line.Contains("[multiplayer] World closed")||line.Contains("Starting integrated minecraft server"))address=null;
             if(SteamAddress(line) is {} found)address=found;
         }
         return address;

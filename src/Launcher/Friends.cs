@@ -173,14 +173,18 @@ public partial class MainWindow
         void ManageFriend(Social.Bond b){
             var d=Dialog(Name(b),740);
             long seconds=cfg.TogetherSeconds.GetValueOrDefault(b.id.ToString());
-            d.Children.Add(Explain("Прямое соединение вместе на этом ПК   /   "+(seconds/3600)+" ч "+(seconds/60%60)+" мин",accent));
+            d.Children.Add(Explain("Время вместе через 8to1 на этом ПК   /   "+(seconds/3600)+" ч "+(seconds/60%60)+" мин",accent));
             if(seconds>=3600)d.Children.Add(Explain(seconds>=360000?"Достижение   /   Сто часов вместе":"Достижение   /   Первый час вместе"));
             d.Children.Add(Gap(Line(ActionButton("Снимок",()=>ChooseShot(data=>SocialWork(async()=>{
                 await api.Change("letters",new{bond=b.id,kind="photo",body="Снимок Minecraft",attachment=data});Dismiss();refreshFriends?.Invoke();
             }))),Gap(ActionButton("Подарок",()=>FoxGift(i=>SocialWork(async()=>{
                 await api.Change("letters",new{bond=b.id,kind="gift",body="Лисья почта   /   "+things[i],attachment=i.ToString()});Dismiss();refreshFriends?.Invoke();
             }))),8),Gap(ActionButton("Играть",()=>PlayTogether()),8)),0,12,0,12));
-            d.Children.Add(Gap(ActionButton("Лисья почта",()=>FoxLetter(api,b,Name(b))),0,0,0,12));
+            d.Children.Add(Gap(Line(ActionButton("Лисья почта",()=>FoxLetter(api,b,Name(b))),
+                Gap(ActionButton("Достижения",()=>DuoPanel(Name(b),seconds)),8),
+                Gap(ActionButton("Моя карточка",()=>EditPlayerCard(text=>SocialWork(async()=>{
+                    await api.Change("letters",new{bond=b.id,body=text});Dismiss();refreshFriends?.Invoke();
+                }),seconds)),8)),0,0,0,12));
             d.Children.Add(Text("Код   "+Code(Peer(b))));d.Children.Add(Gap(Explain(Status(b),accent),0,8));
             d.Children.Add(Gap(Explain("При удалении переписка исчезнет у обоих. Блокировка скроет чат и запретит новые заявки до разблокировки."),0,14));
             d.Children.Add(Gap(Line(ActionButton("Удалить",()=>Modify(b,"delete")),Gap(ActionButton("Заблокировать",()=>Modify(b,"block")),8),Gap(ActionButton("Назад",Dismiss),8)),0,18));
@@ -197,7 +201,9 @@ public partial class MainWindow
                 bool own=m.author==api.Me;
                 var bubble=new StackPanel{MaxWidth=480};
                 bubble.Children.Add(Text((own?api.Login!:Name(b))+"   "+m.sent.ToLocalTime().ToString("HH:mm"),16,own?accent:muted));
-                if(m.kind==null && ReadCard(m.body) is {} cardData){
+                if(m.kind==null&&ReadPlayerCard(m.body) is {} playerCard)
+                    bubble.Children.Add(Gap(ActionButton("Профиль игрока",()=>PlayerPanel(own?api.Login!:Name(b),playerCard)),0,6));
+                else if(m.kind==null && ReadCard(m.body) is {} cardData){
                     if(!own && cardData.Joined && cfg.Fox.JourneyEnd>0 && cardData.End==cfg.Fox.JourneyEnd &&
                         cardData.Route==cfg.Fox.JourneyRoute && cfg.Fox.JourneyCompanion==""){
                         cfg.Fox.JourneyCompanion=Name(b);Save();
@@ -205,8 +211,8 @@ public partial class MainWindow
                     bubble.Children.Add(Gap(Explain(cardData.Caption,ink),0,4));
                     bubble.Children.Add(Gap(ActionButton("Открыть открытку",()=>ViewFoxCard(api,b,Name(b),cardData,own)),0,6));
                 }else bubble.Children.Add(Gap(Explain(m.body,ink),0,4));
-                if(m.kind is "photo" or "gift")bubble.Children.Add(Gap(ActionButton(m.kind=="photo"?"Открыть снимок":"Посмотреть подарок",()=>SocialWork(()=>AttachmentDialog(api,m))),0,6));
-                if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?(!own&&m.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)?SteamAccept:"Принять"):"Скачать сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
+                if(m.kind is "photo" or "gift")bubble.Children.Add(Gap(ActionButton(m.kind=="photo"?(m.body==VoiceTitle?"Слушать":"Открыть снимок"):"Посмотреть подарок",()=>SocialWork(()=>AttachmentDialog(api,m))),0,6));
+                if(m.kind is "pack" or "join")bubble.Children.Add(Gap(ActionButton(m.kind=="join"?InviteCaption(m.body,own):"Открыть сборку",()=>SocialWork(()=>AttachmentDialog(api,m)),true),0,6));
                 if(m.project is {Length:8} project)bubble.Children.Add(Gap(ActionButton("Смотреть в Modrinth",()=>BrowsePacks(project,m.body)),0,6));
                 var card=Box(bubble,10);card.Background=surface;card.HorizontalAlignment=own?HorizontalAlignment.Right:HorizontalAlignment.Left;
                 messages.Children.Add(Gap(card,0,0,12,8));
@@ -214,7 +220,7 @@ public partial class MainWindow
             if(bottom)scroll.ScrollToEnd();
         }
         void Compose(Social.Bond b){
-            var input=Field("","Сообщение");input.Width=300;input.MaxLength=500;
+            var input=Field("","Сообщение");input.Width=188;input.MaxLength=500;
             void Send(string body,string? project=null){
                 if(string.IsNullOrWhiteSpace(body))return;
                 SocialWork(async()=>{
@@ -244,7 +250,7 @@ public partial class MainWindow
                 if(list.Children.Count==0)list.Children.Add(Gap(Explain("Создай сборку в разделе «Мои сборки».",ink),0,20));
                 d.Children.Add(ActionButton("Назад",Dismiss));
             }            input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;Send(input.Text);}};
-            editor.Children.Add(Gap(Line(input,Gap(ActionButton("Игра",()=>InviteFriend((body,kind,data)=>SocialWork(()=>Deliver(body,kind,data)),Name(b))),6),Gap(ActionButton("Сборка",Share),8),Gap(ActionButton("Отправить",()=>Send(input.Text),true),8)),0,8));
+            editor.Children.Add(Gap(Line(input,Gap(ActionButton("Голос",()=>VoicePanel(Name(b),data=>SocialWork(()=>Deliver(VoiceTitle,"photo",data)))),6),Gap(ActionButton("Игра",()=>InviteFriend((body,kind,data)=>SocialWork(()=>Deliver(body,kind,data)),Name(b))),6),Gap(ActionButton("Сборка",Share),8),Gap(ActionButton("Отправить",()=>Send(input.Text),true),8)),0,8));
         }
         void Draw(bool reset){
             people.Children.Clear();head.Children.Clear();

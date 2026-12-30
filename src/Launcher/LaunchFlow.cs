@@ -198,7 +198,7 @@ public partial class MainWindow
     {
         if (play && Busy) { Notice("Идёт загрузка","Дождись завершения загрузок перед запуском."); return; }
         if(invite?.DirectSecret is {} key){
-            if(social is {} api)DirectConnect(p,api,invite.DirectBond,key);
+            if(social is {} api)DirectConnect(p,api,invite.DirectBond,key,invite.AllowRelay);
             return;
         }
         if(play&&!checkedUpdates&&applySkin==null){BeforePlay(()=>RunGame(p,true,null,invite,true,host,steamHost,lanHost));return;}

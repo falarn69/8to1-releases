@@ -8,7 +8,7 @@
     <AssemblyName>8to1</AssemblyName>
     <RootNamespace>LauncherLab</RootNamespace>
     <ApplicationIcon>Assets/portal.ico</ApplicationIcon>
-    <Version>0.14.0</Version>
+    <Version>0.16.0</Version>
     <Product>8to1 Launcher</Product>
   </PropertyGroup>
   <ItemGroup>
@@ -26,6 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="ThirdParty.txt" CopyToOutputDirectory="PreserveNewest"/><PackageReference Include="DataChannelDotnet" Version="1.3.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="CmlLib.Core" Version="4.1.0" />
   </ItemGroup>
 </Project>

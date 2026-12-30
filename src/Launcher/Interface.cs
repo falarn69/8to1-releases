@@ -49,6 +49,9 @@ public class Pref
     public bool SocialEnabled {get;set;}
     public int ChatKey {get;set;}
     public bool ChatAlerts {get;set;}=true;
+    public string PlayerBio {get;set;}="";
+    public string FavoriteInstance {get;set;}="";
+    public int ProfileScene {get;set;}
     public Dictionary<string,long> TogetherSeconds {get;set;}=new();
     public string FriendStatus {get;set;}="";
     public bool ShareActivity {get;set;}
@@ -252,7 +255,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => { waitingClose = true; clock.Stop(); TrackTime(); };
 
         auth = new AccountService(cfg.ClientId);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.14.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("8to1-Launcher/0.16.0");
         Palette();
         Closed += (_, _) => { operation?.Cancel(); Quiet(); http.Dispose(); };
         PreviewKeyDown += HistoryKeys;

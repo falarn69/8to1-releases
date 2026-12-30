@@ -9,6 +9,7 @@ namespace LauncherLab;
 
 internal sealed record Invite(string Host,int Port,string Version,bool Steam=false)
 {
+    internal bool AllowRelay {get;init;}
     internal string? DirectSecret {get;init;}
     internal Guid DirectBond {get;init;}
     internal string Address=>Host+":"+Port;
@@ -111,17 +112,38 @@ public partial class MainWindow
             throw new IOException("Сборка содержит неподдерживаемые файлы.");
         return index;
     }
+    static string InviteCaption(string body,bool own)
+    {
+        if(own)return body.StartsWith("Напрямую",StringComparison.Ordinal)?"Связь":"Скопировать адрес";
+        return body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)?SteamAccept:"Принять";
+    }
+
     async Task AttachmentDialog(Social api,Social.Letter letter){
         var page=generation;var peer=selectedFriend;
         var payload=(await api.Read<Attachment>("letters?select=attachment&id=eq."+letter.id)).Single().attachment;
         if(page!=generation||peer!=selectedFriend)return;
+        if(letter.kind=="join"&&letter.author==api.Me)
+        {
+            if(payload.StartsWith(DirectPrefix+"\n",StringComparison.Ordinal)){DirectInfo();return;}
+            var parts=payload.Split('\n');
+            if(parts.Length<2)throw new IOException("Адрес недоступен.");
+            Clipboard.SetText(Invite.Parse(parts[0],parts[1]).Address);
+            Toast("Сетевая игра","Адрес скопирован");
+            return;
+        }
         if(letter.kind=="join"&&payload.StartsWith(DirectPrefix+"\n")){DirectAccept(payload,letter,peer);return;}
         if(letter.kind=="join"){JoinDialog(payload,letter.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)&&letter.author!=api.Me);return;}
+        if(letter.kind=="photo"&&letter.body==VoiceTitle&&payload.StartsWith(VoicePrefix,StringComparison.Ordinal))
+        {
+            var samples=Convert.FromBase64String(payload[VoicePrefix.Length..]);
+            if(samples.Length is <1600 or >MaxVoice)throw new IOException("Неверная запись.");
+            VoicePanel("Чат",null,samples);return;
+        }
         if(letter.kind=="photo"){ShowShot(Convert.FromBase64String(payload));return;}
         if(letter.kind=="gift"){ReceiveGift(payload,letter.author==api.Me);return;}
         ShowSharedPack(payload);
     }
-    void ShowSharedPack(string payload){
+    void ShowSharedPack(string payload,bool copy=false){
         var bytes=Convert.FromBase64String(payload);
         var spec=InspectShare(bytes);
         var digest=Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes));
@@ -131,9 +153,9 @@ public partial class MainWindow
             $"\nФайлов из Modrinth   {spec.files.Length}   /   {spec.files.Sum(x=>x.fileSize)/1048576d:0.0} МБ без игры",accent),0,12));
         CompareFiles(d,spec);
         d.Children.Add(Gap(Explain("Установим игру и дополнения в отдельную сборку. Моды выполняют код на компьютере. Проверь список и доверяй только знакомым авторам. Миры, настройки и сторонние файлы не передаются."),0,10));
-        var existing=cfg.Packs.FirstOrDefault(p=>p.ArchiveDigest==digest&&Directory.Exists(p.Folder));
+        var existing=copy?null:cfg.Packs.FirstOrDefault(p=>p.ArchiveDigest==digest&&Directory.Exists(p.Folder));
         d.Children.Add(Gap(Line(existing!=null?ActionButton("Открыть сборку",()=>{Dismiss();Manage(existing);},true):
-            ActionButton("Скачать",()=>InstallShare(bytes,digest),true),Gap(ActionButton("Назад",Dismiss),10)),0,14));
+            ActionButton(copy?"Скачать копию":"Скачать",()=>InstallShare(bytes,digest,copy),true),Gap(ActionButton("Сверить",()=>SyncPanel(payload)),8),Gap(ActionButton("Назад",Dismiss),10)),0,14));
     }
     void CompareFiles(StackPanel d,PackArchive.Index spec){
         var local=ActivePack;
@@ -152,12 +174,12 @@ public partial class MainWindow
         var list=List(d,128);
         foreach(var f in spec.files.OrderBy(Match))list.Children.Add(Gap(Text((Match(f)?"✓  ":known.ContainsKey(f.path)?"Другая версия  /  ":"+  ")+f.path),0,4));
     }
-    void InstallShare(byte[] bytes,string digest){
+    void InstallShare(byte[] bytes,string digest,bool copy=false){
         if(Busy||running){Notice("Сборки","Закрой игру и дождись других загрузок.");return;}
         var root=cfg.Folder;
         Work("Сборка друга",async (progress,ct)=>{
             if(Official(root))throw new IOException("Выбери отдельную папку 8to1.");
-            if(cfg.Packs.Any(p=>p.ArchiveDigest==digest&&Directory.Exists(p.Folder)))return "Уже установлена.";
+            if(!copy&&cfg.Packs.Any(p=>p.ArchiveDigest==digest&&Directory.Exists(p.Folder)))return "Уже установлена.";
             var file=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".mrpack");
             try{
                 await File.WriteAllBytesAsync(file,bytes,ct);

@@ -21,7 +21,8 @@ public partial class MainWindow
         Room[] rooms=[];
         Lobby? lobby=null;
         Guid loaded=Guid.Empty;
-        bool loading=false,sending=false;
+        bool loading=false,sending=false,refreshPending=false;
+        int revision=0;
         long typingAt=0;
         Guid? acknowledged=null;var create=ActionButton("+ Создать группу",()=>{},true);var root=Screen("Группы",Line(ActionButton("Личные чаты",()=>Go(13)),Gap(create,8)));
         var side=new StackPanel{Width=280};var chat=new StackPanel{Width=678};
@@ -42,13 +43,16 @@ public partial class MainWindow
         async void Act(string op,Guid? target=null,string? text=null,string? extra=null){
             if(sending||!Here())return;
             var id=groupId;sending=true;
+            revision++;
+            var owner=popup;
             try{
                 var result=await Call(op,op=="create"?null:id,target,text,extra);
                 if(!Here()||id!=groupId)return;
                 if(op=="create")groupId=result.GetGuid();
                 if(op is "delete" or "leave")groupId=Guid.Empty;
-                if(op=="send"&&extra==null){input.Clear();reply=null;}
-                if(op!="send"||extra!=null)Dismiss();
+                if(op=="send"&&extra==null&&input.Text.Trim()==text&&reply==target){input.Clear();reply=null;}
+                if(owner!=popup)return;
+                if(op is not ("ready" or "reset")&&(op!="send"||extra!=null))Dismiss();
                 if(op=="download"){ShowSharedPack(result.GetString()!);return;}
                 status.Text="";
             }catch{if(Here())Notice("Группы","Действие не выполнено. Проверь связь и права в группе.");}
@@ -153,11 +157,89 @@ public partial class MainWindow
             },true),Gap(ActionButton("Назад",Dismiss),8)),0,10));
         }
         const string prefix="Мир Steam  /  ";
+        async void RoundPack()
+        {
+            var id=groupId;
+            var panel=Dialog("Сборка раунда",800);
+            panel.Children.Add(Explain("Выбор заменит закреплённое сообщение и сбросит готовность участников."));
+            var list=List(panel,210);
+            var view=popup;
+            try
+            {
+                var files=await api.Change("rpc/group_library12",new{r=id});
+                if(id!=groupId||popup!=view||!Here())return;
+                foreach(var post in files.EnumerateArray())
+                {
+                    var itemId=post.GetProperty("id").GetGuid();
+                    var label=post.GetProperty("body").GetString()??"Сборка";
+                    list.Children.Add(Gap(ActionButton(label,async ()=>{
+                        if(sending||groupId!=id)return;
+                        sending=true;
+                        revision++;
+                        try
+                        {
+                            await Call("reset",id);
+                            if(lobby?.pin!=itemId)await Call("pin",id,itemId);
+                            if(popup==view)Dismiss();
+                        }
+                        catch {if(popup==view)Notice("Лобби","Не удалось выбрать сборку. Проверь готовность и права группы.");}
+                        finally {sending=false;if(Here())Refresh();}
+                    }),0,6));
+                }
+                if(list.Children.Count==0)list.Children.Add(Explain("В библиотеке пока нет сборок."));
+            }
+            catch {list.Children.Add(Explain("Не удалось загрузить список."));}
+            panel.Children.Add(Line(ActionButton("Библиотека",Library),Gap(ActionButton("Назад",Dismiss),8)));
+        }
+        async void SyncRound(Guid post)
+        {
+            var id=groupId;
+            var round=lobby?.epoch;
+            var owner=popup;
+            try
+            {
+                var file=await Call("download",id,post);
+                if(owner!=popup||!Here()||id!=groupId)return;
+                SyncPanel(file.GetString()!,()=>{
+                    if(id!=groupId||lobby?.epoch!=round||lobby?.pin!=post){Notice("Раунд изменился","Сверь сборку ещё раз.");return;}
+                    Act("ready",null,"yes");
+                });
+            }
+            catch {if(Here())Notice("Сверка","Не удалось открыть сборку группы.");}
+        }
+        void OpenParty()
+        {
+            var id=groupId;
+            PartyPanel(()=>Here()&&id==groupId?lobby:null,api.Me,RoundPack,GroupGame,SyncRound,
+                value=>Act("ready",null,value?"yes":"no"),()=>Act("reset"));
+        }
         void GroupGame(){
             var pack=cfg.Packs.FirstOrDefault(x=>x.Id==playingPack);
             var d=Dialog("Пригласить группу",760);
             var hint=Explain("Мир откроется для локальной сети. Адрес сохранится в истории чата и будет виден новым участникам. Приглашай только знакомых.");
             d.Children.Add(hint);
+            if(pack!=null&&running&&lobby!=null)
+            {
+                var other=lobby.members.Where(x=>x.id!=api.Me&&x.role!="invite").ToArray();
+                var owner=popup;
+                if(other.Length>0)d.Children.Add(Gap(ActionButton("Пригласить одного друга",async ()=>{
+                    try
+                    {
+                        var view=await api.Snapshot(Guid.Empty);
+                        if(owner!=popup||!Here())return;
+                        var choose=Dialog("Кого пригласить?",710);
+                        var list=List(choose,230);
+                        foreach(var player in other)
+                        {
+                            var bond=view.links.FirstOrDefault(x=>x.accepted&&x.blocked_by==null&&(x.sender==player.id||x.recipient==player.id));
+                            if(bond!=null)list.Children.Add(Gap(ActionButton(player.name,()=>DirectOffer(api,bond.id,player.name)),0,5));
+                        }
+                        if(list.Children.Count==0)list.Children.Add(Explain("Для прямого приглашения добавь участника в друзья."));
+                        choose.Children.Add(ActionButton("Назад",Dismiss));
+                    }
+                    catch{if(Here())Notice("Лобби","Не удалось загрузить список друзей.");}
+                }),0,10));
+            }
             if(pack!=null&&HasSteam(pack)&&running){
                 var owner=popup;
                 var send=ActionButton("Пригласить всех в мир Steam",()=>{},true);
@@ -201,7 +283,7 @@ public partial class MainWindow
             header.Children.Add(Line(title,count));
             header.Children.Add(Gap(Line(ActionButton(me.ready?"Не готов":"Я готов",()=>Act("ready",null,me.ready?"no":"yes"),!me.ready),
                 Gap(ActionButton("Участники",()=>Members(room)),6),Gap(ActionButton("Сборки",Library),6),
-                Gap(ActionButton("Играть",GroupGame),6)),0,10));
+                Gap(ActionButton("Лобби",OpenParty),6)),0,10));
             if(reply==null){
                 var typing=members.FirstOrDefault(x=>x.id!=api.Me&&x.typing);
                 status.Text=typing!=null?typing.name+" печатает…":ready==members.Length?"Все готовы!":"Нажми на сообщение, чтобы ответить или поставить реакцию.";
@@ -241,15 +323,18 @@ public partial class MainWindow
             if(bottom)scroll.ScrollToEnd();
         }
         async void Refresh(){
-            if(!Here()||loading||sending)return;
+            if(!Here()||sending)return;
+            if(loading){refreshPending=true;return;}
             loading=true;
+            refreshPending=false;
             var requested=groupId;
+            var snapshot=revision;
             try{
                 var all=(await Call("index")).Deserialize<Room[]>()??[];
-                if(!Here()||sending||requested!=groupId)return;
+                if(!Here()||sending||requested!=groupId||snapshot!=revision)return;
                 var room=all.FirstOrDefault(x=>x.id==requested)??all.FirstOrDefault();
                 Lobby? data=room!=null&&room.role!="invite"?(await Call("view",room.id)).Deserialize<Lobby>():null;
-                if(!Here()||sending||requested!=groupId)return;
+                if(!Here()||sending||requested!=groupId||snapshot!=revision)return;
                 groupId=room?.id??Guid.Empty;
                 bool changed=loaded!=groupId||lobby==null||data==null;
                 if(changed||!rooms.SequenceEqual(all)){
@@ -272,7 +357,12 @@ public partial class MainWindow
                     await Call("read",groupId,latest.id);acknowledged=latest.id;
                 }
             }catch(Exception ex){if(inspect)File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"group-error.log"),ex.ToString());if(Here())hint.Text="Нет связи. Повторяем…";}
-            finally{loading=false;if(Here()&&loaded!=groupId&&!sending&&requested!=groupId)Refresh();}
+            finally
+            {
+                loading=false;
+                if(Here()&&!sending&&(refreshPending||snapshot!=revision||requested!=groupId&&loaded!=groupId))
+                    Refresh();
+            }
         }
         send.Click+=(_,_)=>Send();create.Click+=(_,_)=>EditRoom(null);refreshFriends=Refresh;Refresh();
     }

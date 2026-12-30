@@ -37,7 +37,11 @@ internal sealed class Pixels(int width, int height)
             {
                 int k = j * width + i;
                 double f = Math.Max(0, 1 - Math.Sqrt((i - x) * (i - x) + (j - y) * (j - y)) / radius);
-                data[k] = Mix(data[k], color, f * f * opacity) | 0xff000000;
+                double light = Math.Clamp(f * f * opacity, 0, 1);
+                if (light == 0) continue;
+                // Bgra32 stores straight alpha. Leave the area outside a sprite transparent.
+                double alpha = light + (data[k] >> 24) / 255d * (1 - light);
+                data[k] = Mix(data[k], color, light / alpha) | ((uint)Math.Round(alpha * 255) << 24);
             }
     }
     public void Shade(int x, int y, uint c, double weight)

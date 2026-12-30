@@ -88,6 +88,7 @@ public sealed partial class FoxSave
         JourneyCompanion = "";
         JourneyEnd = 0;
         TripsFinished++;
+        Learn(3);
         AddTrust(5);
         NextKeepsake();
         return reward;
@@ -125,6 +126,7 @@ public partial class MainWindow
         FoxSound("pet");
         if (fox.PetTime > 0 && now - fox.PetTime is >= 0 and < 30) return;
         fox.PetTime = now;
+        fox.Learn(1);
         fox.AddTrust(2);
         Save();
     }

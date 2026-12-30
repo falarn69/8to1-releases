@@ -48,6 +48,7 @@ public partial class MainWindow
         counted = elapsed;
         if (completed)
         {
+            if(code==0)RememberSession(elapsed);
             session.ExitCode = code;
             if(code==0){session.Success=DateTime.Now;session.Working=session.Seen;session.Failures=0;}
             else session.Failures++;

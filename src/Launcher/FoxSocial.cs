@@ -14,7 +14,7 @@ public partial class MainWindow
     // selections and a presence bit for each item cross the device boundary.
     const string Postmark = "Лисья почта 8to1 • ";
     sealed record Postcard(string Name,int Coat,int Hat,int Wear,int Room,int Decor,ulong Collection,
-        int Route=-1,long End=0,int Gift=-1,bool Joined=false)
+        int Route=-1,long End=0,int Gift=-1,bool Joined=false,byte[]? Plan=null,int Nature=0)
     {
         public string Caption => Gift>=0 ? "Подарок   /   "+FoxFindName(Gift) :
             Route>=0 ? (Joined?"Идём вместе   /   ":"Экспедиция   /   ")+JourneyNames[Route] :
@@ -23,6 +23,7 @@ public partial class MainWindow
         public FoxSave Visitor()
         {
             var f=new FoxSave{Name=Name,Coat=Coat,Hat=Hat,ExtraWear=Wear,Room=Room,Cottage=Decor};
+            if(Plan!=null)f.FloorPlan=Plan;
             for(int i=0;i<FoxSave.TotalFinds;i++)
                 if((Collection&(1UL<<i))!=0){
                     if(i<FoxSave.Count)f.Finds[i]=1;
@@ -37,12 +38,12 @@ public partial class MainWindow
         ulong collection=0;
         for(int i=0;i<FoxSave.TotalFinds;i++)if(f.HasFind(i))collection|=1UL<<i;
         return new(f.Name,f.Coat,f.Hat,f.ExtraWear,f.Room,f.Cottage,collection,
-            journey?f.JourneyRoute:-1,journey?f.JourneyEnd:0,gift,joined);
+            journey?f.JourneyRoute:-1,journey?f.JourneyEnd:0,gift,joined,f.FloorPlan,f.Nature);
     }
 
     static string WriteCard(Postcard card)
     {
-        var data=Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(card));
+        var data=Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(card,new JsonSerializerOptions{Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping}));
         var body=Postmark+data;
         if(body.Length>500||ReadCard(body)==null)throw new InvalidOperationException("Проверь имя и облик лисы.");
         return body;
@@ -55,6 +56,7 @@ public partial class MainWindow
             var c=JsonSerializer.Deserialize<Postcard>(Convert.FromBase64String(body[Postmark.Length..]));
             if(c==null||string.IsNullOrWhiteSpace(c.Name)||c.Name.Length>14||c.Name.Any(char.IsControl)||
                 c.Coat is <0 or >7||c.Hat is <0 or >7||c.Wear is <0 or >255||c.Room is <0 or >65535||
+                c.Plan!=null&&!FoxSave.ValidPlan(c.Plan)||c.Nature is <0 or >3||
                 c.Route is < -1 or >5||c.Gift is < -1 or >= FoxSave.Count||c.End<0||
                 (c.Route<0)!=(c.End==0)||c.Joined&&c.Route<0||
                 c.Gift>=0&&(c.Route>=0||(c.Collection&(1UL<<c.Gift))==0))return null;
@@ -134,7 +136,7 @@ public partial class MainWindow
     {
         var f=cfg.Fox;
         var d=Dialog("Открытка   /   "+friend,810);
-        d.Children.Add(Explain("Друг увидит имя и облик лисы, комнату и список открытых находок на момент отправки. Нужна версия 0.13.0 или новее."));
+        d.Children.Add(Explain("Друг увидит домик, характер лисы и коллекцию на момент отправки. Для новой расстановки мебели нужна версия 0.16.0."));
         void Send(Postcard card)
         {
             var owner=popup;
@@ -167,15 +169,15 @@ public partial class MainWindow
         var visitor=card.Visitor();
         var body=Dialog("Лисья почта   /   "+visitor.Name,980);
         var scene=new Grid{Width=448,Height=304};
-        scene.Children.Add(RoomView(visitor,false));
+        scene.Children.Add(RoomView(visitor,true));
         var other=Sharp(Camp.Fox(true,f.Coat,f.Hat,extraWear:f.ExtraWear),120);
         other.RenderTransformOrigin=new Point(.5,.5);
         other.RenderTransform=new ScaleTransform(-1,1);
-        other.Margin=new Thickness(0,0,36,23);
-        other.VerticalAlignment=VerticalAlignment.Bottom;other.HorizontalAlignment=HorizontalAlignment.Right;
+        other.IsHitTestVisible=false;
+        other.VerticalAlignment=VerticalAlignment.Bottom;other.HorizontalAlignment=visitor.AnchorX(2)>224?HorizontalAlignment.Left:HorizontalAlignment.Right;
         if(!own)scene.Children.Add(other);
         var right=new StackPanel{Width=440};
-        right.Children.Add(Text("Находки   "+visitor.FoundTotal()+" / "+FoxSave.TotalFinds,16,accent));
+        right.Children.Add(Text(NatureNames[card.Nature]+"   /   Находки   "+visitor.FoundTotal()+" / "+FoxSave.TotalFinds,16,accent));
         var list=List(right,270);
         for(int i=0;i<FoxSave.TotalFinds;i++)
             if(visitor.HasFind(i))list.Children.Add(Line(FoxFindArt(i,38),Gap(Text(FoxFindName(i)),10)));
@@ -202,6 +204,10 @@ public partial class MainWindow
             body.Children.Add(Gap(Line(get,Gap(ActionButton("Отправить в ответ",()=>FoxLetter(api,bond,friend)),10)),0,0,0,10));
         }
         var tools=Line();
+        if(!own)tools.Children.Add(Gap(ActionButton("В альбом",()=>{
+            f.Remember("В гостях у лисы "+visitor.Name,21,visit:WriteCard(card));
+            Save();FoxAlbum();
+        }),0,0,10));
         if(!own)tools.Children.Add(Gap(ActionButton("Позвать на главную",()=>{guestFox=visitor;Go(0);},true),0,0,0,10));
         tools.Children.Add(ActionButton("Фото PNG",()=>SaveFoxPhoto(FoxPicture(scene))));
         tools.Children.Add(Gap(ActionButton("Закрыть",Dismiss),10));

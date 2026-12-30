@@ -169,6 +169,10 @@ internal static class PackArchive
         finally { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); }
     }
 
+    internal static bool NetworkHelper(string key) =>
+        key.StartsWith("mods/8to1-invite-lan",StringComparison.OrdinalIgnoreCase)&&key.EndsWith("-2.0.jar",StringComparison.OrdinalIgnoreCase)
+        || key is "mods/8to1-invite-fabric-26.4.1.jar" or "mods/8to1-invite-1.0.jar" or "mods/lanserverproperties-1.0.jar";
+
     internal static async Task<string> Export(Pack p, string destination, CancellationToken ct)
     {
         string loader = GameEngine.Pinned(p);
@@ -185,8 +189,7 @@ internal static class PackArchive
             foreach (var file in Directory.EnumerateFiles(dir).Where(f => f.EndsWith(prefix == "mods/" ? ".jar" : ".zip", StringComparison.OrdinalIgnoreCase)))
             {
                 string key = prefix + Path.GetFileName(file);
-                if(key.StartsWith("mods/8to1-invite-lan",StringComparison.OrdinalIgnoreCase)&&key.EndsWith("-2.0.jar",StringComparison.OrdinalIgnoreCase))continue;
-                if(key is "mods/8to1-invite-fabric-26.4.1.jar" or "mods/8to1-invite-1.0.jar" or "mods/lanserverproperties-1.0.jar")continue;
+                if(NetworkHelper(key))continue;
                 if (!known.TryGetValue(key, out var item) || item.Source == "" || item.fileSize != new FileInfo(file).Length || File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
                     throw new InvalidDataException("Нет ссылки Modrinth для " + key + ". Установи дополнение через каталог 8to1.");
                 using var input = File.OpenRead(file);

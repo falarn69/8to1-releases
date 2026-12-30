@@ -8,7 +8,7 @@ using System.Net.Sockets;
 namespace LauncherLab;
 public partial class MainWindow
 {
-    async Task CountTogether(Guid bond,DirectPipe pipe,TcpClient socket,CancellationToken ct){
+    async Task CountTogether(Guid bond,IWorldLink pipe,TcpClient socket,CancellationToken ct){
         var watch=System.Diagnostics.Stopwatch.StartNew();
         try{await pipe.Pump(socket,ct);}
         finally{

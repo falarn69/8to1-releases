@@ -270,8 +270,8 @@ public partial class MainWindow
             // A short outing interrupts idle time only. Pointer movement and petting take priority.
             bool hiding=animated&&rain&&idle>=8000&&idle<14500;
             bool playing=animated&&awake&&!happy&&!rain&&idle>3000&&idle<7800;
-            bool wandering=animated&&!happy&&awake&&!rain&&idle>9000&&idle<16500;
-            bool peeking=animated&&!happy&&f.Trust>=20&&idle is >19000 and <21700;
+            bool wandering=animated&&!happy&&awake&&!rain&&idle>(f.Nature==3?7900:9000)&&idle<16500;
+            bool peeking=animated&&!happy&&(f.Nature==3||f.Trust>=20)&&idle is >19000 and <21700;
             bool trick=animated&&f.Trust>=60&&happy&&foxHappy-now<1000;
             if(wandering&&idle>13200) returning=true;
             if(returning&&!wandering)
@@ -309,7 +309,8 @@ public partial class MainWindow
             if(walking)
             {
                 right=distance>0;
-                x+=Math.Clamp(distance,-6,6);
+                int speed=f.Nature==2?8:6;
+                x+=Math.Clamp(distance,-speed,speed);
                 outdoorFoxX=x;
                 image.RenderTransform=right?mirror:Transform.Identity;
                 if(snow&&Math.Abs(x-lastTrack)>=27)
@@ -326,7 +327,7 @@ public partial class MainWindow
             if(playing&&idle is >5350 and <6050)
             {
                 double phase=(idle-5350)/700d;
-                lift+=Math.Round(4*phase*(1-phase)*(f.Trust>=20?43:31));
+                lift+=Math.Round(4*phase*(1-phase)*(f.Nature==2?52:f.Trust>=20?43:31));
             }
             if(playing&&snow&&idle is >6050 and <6850)
                 lift-=Math.Round(24*Math.Sin((idle-6050)*Math.PI/800));
@@ -340,7 +341,7 @@ public partial class MainWindow
             if(happy)Canvas.SetTop(heart,430+(animated?Math.Sin(now/180d)*5:0));
             var point=Mouse.GetPosition(pet);
             int look=(point.X<44?-1:point.X>76?1:0)*(right?-1:1);
-            int wag=animated&&awake?(int)Math.Round(Math.Sin(now/(happy?110d:380d))*(happy?3:2)):0;
+            int wag=animated&&awake?(int)Math.Round(Math.Sin(now/(happy?110d:f.Nature==1?250d:380d))*(happy?3:2)):0;
             bool blink=awake&&animated&&now%4300<180;
             int step=walking?(int)(now/100%4):-1;
             int stretch=animated&&now-stretchStart<800?(int)Math.Round(2*Math.Sin((now-stretchStart)*Math.PI/800)):0;
@@ -357,7 +358,7 @@ public partial class MainWindow
         }
         pet.Click+=(_,_)=>{
             foxActive=Environment.TickCount64;
-            foxHappy=foxActive+1500;
+            foxHappy=foxActive+(f.Nature==1?2600:1500);
             FoxPet();
             Draw();
         };

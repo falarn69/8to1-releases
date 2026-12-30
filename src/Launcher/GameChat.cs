@@ -164,7 +164,7 @@ public partial class MainWindow
         left.Children.Add(Gap(ActionButton(playingVersion=="1.12.2"?"Пригласить":"Напрямую",()=>{
             if(shown!=chatPeer||shown==Guid.Empty||sending)return;
             var bond=chatPeer;var friend=name.Text.Split("   /   ")[0];
-            if(!cfg.Packs.Any(p=>p.Id==playingPack&&SteamPack(p))||directLife!=null){HideChat(false);WindowState=WindowState.Normal;Show();Activate();} DirectOffer(api,bond,friend);
+            HideChat(false);WindowState=WindowState.Normal;Show();Activate();DirectOffer(api,bond,friend);
         },true),0,6));
         if(cfg.Packs.Any(p=>p.Id==playingPack&&HasSteam(p)))left.Children.Add(Gap(ActionButton("Через Steam",InvitePeer),0,6));
         left.Children.Add(Gap(ActionButton("Связь / NAT",DirectInfo),0,6));
@@ -204,8 +204,8 @@ public partial class MainWindow
                         var mine=msg.author==api.Me;
                         var bubble=new StackPanel{MaxWidth=440};
                         bubble.Children.Add(Text((mine?"Ты":"Друг")+"   "+msg.sent.ToLocalTime().ToString("HH:mm"),16,mine?accent:muted));
-                        bubble.Children.Add(Gap(Explain(ReadCard(msg.body) is {} foxCard ? foxCard.Caption+"   /   Открой в лаунчере" : msg.body,ink),0,6));
-                        if(msg.kind=="join")bubble.Children.Add(Gap(ActionButton(mine?(msg.body.StartsWith("Напрямую")?"Связь":"Скопировать адрес"):msg.body.StartsWith("Steam P2P   /   ",StringComparison.Ordinal)?SteamAccept:"Принять",async ()=>{
+                        bubble.Children.Add(Gap(Explain(ReadPlayerCard(msg.body)!=null?"Профиль   /   Открой в лаунчере":ReadCard(msg.body) is {} foxCard ? foxCard.Caption+"   /   Открой в лаунчере" : msg.body,ink),0,6));
+                        if(msg.kind=="join")bubble.Children.Add(Gap(ActionButton(InviteCaption(msg.body,mine),async ()=>{
                             try{
                                 var parts=(await api.Read<Attachment>("letters?select=attachment&id=eq."+msg.id)).Single().attachment.Split('\n');
                                 if(w!=chatWindow||chatPeer!=target)return;
