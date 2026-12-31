@@ -148,10 +148,15 @@ public partial class MainWindow
                 var meadow=FireflyMeadow();
                 Canvas.SetLeft(meadow,-68);
                 scene.Children.Add(meadow);
-                var pet=Sharp(Camp.Fox(true,entry.Coat,entry.Hat,1,1,extraWear:entry.Wear),160);
+                var pet=FoxScene(FoxPose(new FoxSave{Coat=entry.Coat,Hat=entry.Hat,ExtraWear=entry.Wear},look:1,wag:1));
                 Canvas.SetTop(pet,48);Canvas.SetLeft(pet,76);scene.Children.Add(pet);
-                var item=entry.Icon==52?PondSprite(2,80):FoxFindArt(Math.Clamp(entry.Icon,0,FoxSave.TotalFinds-1),80);
-                Canvas.SetTop(item,82);Canvas.SetLeft(item,254);scene.Children.Add(item);
+                var item=entry.Icon switch
+                {
+                    52 => PondSprite(2,80),
+                    12 or (>=20 and <=25) or 27 => DigFind(entry.Icon,80),
+                    _ => FoxFindArt(Math.Clamp(entry.Icon,0,FoxSave.TotalFinds-1),32)
+                };
+                Canvas.SetTop(item,162-item.Height);Canvas.SetLeft(item,294-item.Width/2);scene.Children.Add(item);
                 page.Children.Add(scene);
             }
             page.Children.Add(Gap(Explain(entry.Title,ink),0,12));

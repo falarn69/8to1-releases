@@ -73,7 +73,7 @@ public partial class MainWindow
         var f=cfg.Fox;
         Button Tile(string label,int icon,Action click,bool primary=false)
         {
-            var content=Line(ItemArt(icon,42),Gap(Text(label,16,primary?onAccent:ink),12));
+            var content=Line(ItemArt(icon,32),Gap(Text(label,16,primary?onAccent:ink),14));
             var btn=ButtonFor(content,click,label,primary?accent:surface);
             btn.HorizontalContentAlignment=HorizontalAlignment.Left;
             btn.Padding=new Thickness(16,0,6,0);
@@ -92,25 +92,54 @@ public partial class MainWindow
     void FoxPreferences(FrameworkElement scene)
     {
         var f=cfg.Fox;
-        // Render while the room is still attached to its window.
-        var shot=FoxPicture(scene);
-        var d=Dialog("Фото и настройки лисы",690);
-        d.Children.Add(new Image{Source=shot,Height=211,Stretch=Stretch.Uniform});
-        var options=Line();
-        d.Children.Add(Gap(options,0,16));
+        var original=FoxPicture(scene);
+        var body=Dialog("Фото и звук",970);
+        var preview=new Grid{Width=448,Height=304};
+        var still=Sharp(original,448);
+        still.Height=304;
+        preview.Children.Add(still);
+        var options=new StackPanel{Width=428};
+        body.Children.Add(Line(preview,Gap(options,28)));
         void Refresh()
         {
             options.Children.Clear();
-            options.Children.Add(ActionButton(f.ReducedMotion?"Анимации выкл":"Анимации вкл",()=>{
-                f.ReducedMotion=!f.ReducedMotion;Save();Refresh();
-            },!f.ReducedMotion));
-            options.Children.Add(Gap(ActionButton(f.FoxAudio?"Звуки лисы вкл":"Звуки лисы выкл",()=>{
-                f.FoxAudio=!f.FoxAudio;Save();Refresh();FoxSound("pet");
-            },f.FoxAudio),10));
+            options.Children.Add(Text("Детализация",22,ink));
+            options.Children.Add(Gap(Explain("Для домика, лисы и мини-игр"),0,6));
+            var choices=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};
+            foreach(int size in new[]{16,32,64})
+            {
+                var choice=ActionButton(size+"x",()=>{
+                    if(f.TextureSize==size)return;
+                    f.TextureSize=size;
+                    Save();
+                    preview.Children.Clear();
+                    preview.Children.Add(RoomView(f,false));
+                    Refresh();
+                },size==f.TextureSize);
+                choices.Children.Add(Gap(choice,0,0,size==64?0:8));
+            }
+            options.Children.Add(Gap(choices,0,14));
+            var description=f.TextureSize switch{
+                16=>"Ваниль   /   Крупные пиксели",
+                64=>"Детально   /   Фактура и блики",
+                _=>"Классика   /   Обычные пиксели"
+            };
+            options.Children.Add(Gap(Text(description,16,brandColor),0,10));
+            options.Children.Add(Gap(Line(
+                ActionButton(f.ReducedMotion?"Анимации выкл":"Анимации вкл",()=>{
+                    f.ReducedMotion=!f.ReducedMotion;
+                    Save();
+                    preview.Children.Clear();
+                    preview.Children.Add(RoomView(f,false));
+                    Refresh();
+                },!f.ReducedMotion),
+                Gap(ActionButton(f.FoxAudio?"Звук вкл":"Звук выкл",()=>{
+                    f.FoxAudio=!f.FoxAudio;Save();Refresh();FoxSound("pet");
+                },f.FoxAudio),10)),0,22));
+            options.Children.Add(Gap(Explain("Громкость меняется в настройках лаунчера. Экономный режим ограничивает анимации."),0,12));
         }
         Refresh();
-        d.Children.Add(Gap(Explain("Громкость общая с интерфейсом. Экономный режим ограничивает анимации."),0,12));
-        d.Children.Add(Gap(Line(ActionButton("Сохранить PNG",()=>SaveFoxPhoto(shot),true),
+        body.Children.Add(Gap(Line(ActionButton("Сохранить PNG",()=>SaveFoxPhoto(FoxPicture(preview)),true),
             Gap(ActionButton("Назад",FoxHouse),10)),0,16));
     }
 
@@ -149,7 +178,7 @@ public partial class MainWindow
         void Draw()
         {
             preview.Children.Clear();choices.Children.Clear();
-            preview.Children.Add(Box(Sharp(Camp.Fox(true,f.Coat,f.Hat,extraWear:f.ExtraWear),200),18));
+            preview.Children.Add(Box(FoxScene(FoxPose(f)),18));
             preview.Children.Add(Gap(Explain("Шапки, шарф и очки выбираются во вкладке «Облик». На спину можно надеть одну вещь."),0,10));
             preview.Children.Add(Gap(ActionButton("Снять всё",()=>{f.ExtraWear=0;f.Hat=0;Save();Draw();}),0,10));
             choices.Children.Add(Text("Окрас",16,muted));
@@ -160,7 +189,7 @@ public partial class MainWindow
                 bool owned=i<4||f.HasFind(i+36);
                 string title=i<4?coats[i]:FoxFindName(i+36);
                 var card=new StackPanel();
-                var art=Sharp(Camp.Fox(true,i),60);
+                var art=Sharp(new CroppedBitmap(Camp.Portrait(new FoxSave{Coat=i}),new Int32Rect(0,12,80,56)),80);
                 art.Height=56;
                 card.Children.Add(art);
                 var label=Text(title,16,f.Coat==i?onAccent:ink);
@@ -176,7 +205,7 @@ public partial class MainWindow
                 int id=32+i,bit=1<<i;
                 int group=i is 0 or 1 or 4?19:i is 6 or 7?192:bit;
                 bool on=(f.ExtraWear&bit)!=0;
-                var content=Line(FoxFindArt(id,34),Gap(Text(FoxFindName(id),16,on?onAccent:ink),6));
+                var content=Line(FoxFindArt(id,32),Gap(Text(FoxFindName(id),16,on?onAccent:ink),6));
                 var button=ButtonFor(content,()=>{
                     f.ExtraWear=(f.ExtraWear&~group)|(on?0:bit);
                     Save();Draw();

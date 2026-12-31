@@ -30,12 +30,7 @@ internal static partial class Camp
         return p.Image();
     }
 
-    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false,int step=-1,int extraWear=0,int stretch=0,int ears=0)
-    {
-        var p = new Pixels(40, 40);
-        void B(int x, int y, int w, int h, uint c) => p.Rect(x, y, w, h, c);
-        const uint ink=0x291e31;
-        (uint baseCoat,uint orange,uint cream,uint light)=coat switch{
+    static (uint Base, uint Coat, uint Cream, uint Light) CoatPalette(int coat) => coat switch {
             1=>(0x899fbeu,0xe0f3ffu,0xffffffu,0xf5ffffu),
             2=>(0x38334eu,0x514b68u,0xd6c6bdu,0x77718fu),
             3=>(0xcf791cu,0xffbf22u,0xfff5b2u,0xffe96du),
@@ -44,6 +39,13 @@ internal static partial class Camp
             6=>(0x387987u,0x71d6cbu,0xe2fff7u,0xadffecu),
             7=>(0x3e337bu,0x7763c1u,0xe3deffu,0xab9aeau),
             _=>(0xd45520u,0xf47d27u,0xffe6adu,0xffac43u)};
+
+    internal static BitmapSource Fox(bool awake,int coat=0,int hat=0,int look=0,int wag=0,bool blink=false,int step=-1,int extraWear=0,int stretch=0,int ears=0)
+    {
+        var p = new Pixels(40, 40);
+        void B(int x, int y, int w, int h, uint c) => p.Rect(x, y, w, h, c);
+        const uint ink=0x291e31;
+        var (baseCoat, orange, cream, light) = CoatPalette(coat);
         B(2, 29, 33, 2, 0x221f34);
         B(5, 31, 24, 1, 0x221f34);
         B(12, 18, 17, 11, ink);

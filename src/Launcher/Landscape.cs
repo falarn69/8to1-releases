@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 namespace LauncherLab;
 
 // Low resolution drawing surface. All coordinates are logical pixels.
-internal sealed class Pixels(int width, int height)
+internal sealed partial class Pixels(int width, int height)
 {
     readonly uint[] data = new uint[width * height];
     public void TintPixel(int x,int y,uint color,double opacity){

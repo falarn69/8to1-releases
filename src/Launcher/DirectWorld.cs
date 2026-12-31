@@ -155,7 +155,7 @@ public partial class MainWindow
         directLife=life;
         var host=secret==null;
         var pid=host?game!.Id:0;
-        try{File.WriteAllText(directLog,"8to1 0.16.0 / "+(host?"Хозяин":"Гость")+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
+        try{File.WriteAllText(directLog,"8to1 0.16.1 / "+(host?"Хозяин":"Гость")+Environment.NewLine);}catch(IOException){}catch(UnauthorizedAccessException){}
         var phase="Проверка дружбы";
         DirectStatus(reserve?"Режим · с резервом":"Режим · только напрямую");
         void State(string s){phase=s;DirectStatus(s);}

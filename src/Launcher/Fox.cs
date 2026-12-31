@@ -47,7 +47,15 @@ public partial class MainWindow
     static readonly string[] coats=["Рыжая","Снежная","Ночная","Золотая"];
     static readonly string[] things=["Цветок","Гирлянда","Книги","Кристалл","Шапка","Шарф","Корона","Кактус","Часы","Зелье","Свечи","Карта","Сундук","Гриб","Радио","Луна","Венок","Очки","Колпак","Наушники"];
     void PlaceFox(Canvas sky) => PlaceOutdoorFox(sky);
-    static Image ItemArt(int id,int size=48){
+    static bool LargeDecor(int id)=>id is >=0 and <=3 or >=7 and <=15 or 20 or 21;
+    Image ItemArt(int id,int size=48){
+        if (VanillaArt) return Sharp(VanillaIcons.Item(id).Image(), size);
+        if (size==64 && LargeDecor(id))
+        {
+            var detail=new Pixels(32,32);
+            DrawRoomObject(detail,id,0,0);
+            return FoxScene(detail.Image());
+        }
         var p=new Pixels(16,16);PaintItem(p,id,0,0);
         var img=Sharp(FinishFind(p).Image(),size);img.Height=size;return img;
     }
@@ -96,7 +104,13 @@ public partial class MainWindow
             case 11: DrawFind(p, id, x, y); break;
             case 12: DrawFind(p, id, x, y); break;
             case 13: DrawFind(p, id, x, y); break;
-            case 14:for(int i=0;i<5;i++)R(9+i,5-i,1,2,cream);Boxed(1,5,14,10,oak);Boxed(3,7,6,6,blue);R(5,9,2,2,dark);R(10,7,3,2,ice);R(10,11,2,2,dark);break;
+            case 14:
+                for(int i=0;i<5;i++)R(10+i,5-i,1,1,cream);
+                R(3,3,7,2,dark);R(4,4,5,1,wood);Boxed(0,5,16,10,oak);
+                R(1,6,14,1,gold);R(2,8,7,5,dark);R(3,7,5,7,dark);
+                for(int i=0;i<3;i++)R(3,8+i*2,5,1,0x646079);
+                Boxed(9,7,6,4,dark);R(10,8,4,2,sea);R(12,8,1,2,sun);
+                R(10,12,2,2,dark);R(13,12,2,2,dark);R(10,12,1,1,gold);R(13,12,1,1,gold);break;
             case 15:R(4,2,3,10,gold);R(3,4,2,6,sun);R(5,10,5,3,gold);R(7,12,5,1,sun);R(6,1,3,2,sun);R(11,10,2,2,sun);Star(11,5,cream);break;
             case 16:R(1,7,14,4,green);for(int i=2;i<15;i+=4){Star(i,i%3+5,pink);R(i,i%3+5,1,1,sun);}break;
             case 17:R(0,5,16,2,dark);foreach(int i in new[]{1,9}){Boxed(i,5,6,6,blue);R(i+1,6,4,2,sea);R(i+1,6,2,1,ice);R(i+3,8,1,1,ice);R(i,5,6,1,gold);}break;
@@ -224,7 +238,7 @@ public partial class MainWindow
                 var row=Line();shelf.Children.Add(row);
                 for(int j=0;j<coats.Length;j++){
                     int k=j;
-                    var pick=ButtonFor(Sharp(Camp.Fox(true,k),72),()=>{f.Coat=k;message="Окрас   /   "+coats[k];Save();Draw();},coats[j],f.Coat==j?accent:surface);
+                    var pick=ButtonFor(Sharp(Camp.Portrait(new FoxSave{Coat=k}),80),()=>{f.Coat=k;message="Окрас   /   "+coats[k];Save();Draw();},coats[j],f.Coat==j?accent:surface);
                     pick.Width=126;pick.Height=84;pick.ToolTip=coats[j];row.Children.Add(Gap(pick,0,0,j==coats.Length-1?0:8));
                 }
             }
@@ -235,8 +249,8 @@ public partial class MainWindow
                 bool owned=Owned(i),chosen=owned&&On(i);
                 string label=i>=20?(i==20?"Ковёр":"Фонарь"):things[i];
                 var card=new Grid{Width=width-5,Height=height-5};
-                var icon=ItemArt(i,tab==2?42:64);
-                icon.VerticalAlignment=VerticalAlignment.Top;icon.Margin=new Thickness(0,tab==2?2:5,0,0);
+                var icon=ItemArt(i,tab==2?32:64);
+                icon.VerticalAlignment=VerticalAlignment.Top;icon.Margin=new Thickness(0,tab==2?7:5,0,0);
                 icon.Opacity=owned?1:Light?.7:.48;card.Children.Add(icon);
                 var title=Text(label,16,chosen?accent:owned?ink:muted);
                 title.HorizontalAlignment=HorizontalAlignment.Center;title.VerticalAlignment=VerticalAlignment.Bottom;
@@ -250,7 +264,7 @@ public partial class MainWindow
                         stamp.Rect(3,1,4,1,0x9299ab);stamp.Rect(2,2,1,3,0x9299ab);stamp.Rect(7,2,1,3,0x9299ab);
                         stamp.Rect(1,5,8,5,0x9299ab);stamp.Rect(4,6,2,2,0x33364b);
                     }
-                    var badge=Sharp(stamp.Image(),16);
+                    var badge=Sharp(stamp.Image(),20);
                     badge.HorizontalAlignment=HorizontalAlignment.Right;badge.VerticalAlignment=VerticalAlignment.Top;
                     badge.Margin=new Thickness(0,3,3,0);card.Children.Add(badge);
                 }

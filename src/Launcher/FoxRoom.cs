@@ -101,6 +101,7 @@ public partial class MainWindow
 
     Image Den(FoxSave f)
     {
+        if(VanillaArt)return VanillaDen(f);
         var p = new Pixels(224, 152);
         void R(int x, int y, int w, int h, uint color) => p.Rect(x, y, w, h, color);
         bool Has(int i) => (f.Room & (1 << i)) != 0;
@@ -150,19 +151,27 @@ public partial class MainWindow
         Bed(-33,7,66,5,0x452236);Bed(-26,12,53,2,0x5f2836);
         if(f.HasBed)
         {
-            Bed(-36,-6,72,17,ink);Bed(-31,-10,62,24,ink);Bed(-35,-4,70,13,0x8e3542);
-            Bed(-30,-8,60,20,0xce5955);Bed(-32,-3,64,10,0xfea264);Bed(-27,-2,54,9,0x8e3542);
-            for(int x=-25;x<29;x+=6)Bed(x,9,3,1,gold);
+            p.Oval(bedX,bedY,36,13,ink);
+            p.Oval(bedX,bedY,34,11,0x842E42);
+            p.Oval(bedX,bedY-2,34,10,0xE56A54);
+            p.Oval(bedX,bedY-2,31,8,0xF9A368);
+            p.Oval(bedX,bedY-3,29,7,0x8E3542);
+            p.Oval(bedX,bedY-2,26,5,0xAE4344);
+            for(int x=-26;x<=26;x+=4){
+                int y=9-x*x/180;
+                Bed(x,y,2,1,0xFFBD77);
+            }
+            Bed(-3,6,6,5,ink);Bed(-2,7,4,3,gold);Bed(-1,7,2,1,0xFFF9BD);
         }
-        void Item(int id,int x,int y,int scale=1)
+        void Item(int id,int x,int y)
         {
-            var sprite=new Pixels(16,16);
-            if(id<24)PaintItem(sprite,id,0,0);else PaintFoxBonus(sprite,id,0,0);
-            sprite.Stamp(p,x,y,scale);
+            if (id is 8 or 12 or 14 or 21) DrawRoomObject(p,id,x,y);
+            else if (id<20) PaintItem(p,id,x,y);
+            else PaintFoxBonus(p,id,x,y);
         }
         if(Has(1)){
             R(39,0,2,26,ink);for(int y=5;y<25;y+=6)R(38,y,4,3,0xc0804a);
-            Item(21,24,18,2);
+            Item(21,24,17);
         }
         if(Has(2))Item(0,35,49);
         if(Has(3))for(int x=10;x<212;x++){
@@ -173,21 +182,21 @@ public partial class MainWindow
         if(Has(4))Item(2,193,49);
         if(Has(5)){Item(3,169,49);p.Glow(177,57,18,0x528aff,.33);}
         if(Has(FoxSave.Slot(7)))Item(7,15,49);
-        if(Has(FoxSave.Slot(8)))Item(8,171,13,2);
+        if(Has(FoxSave.Slot(8)))Item(8,173,14);
         if(Has(FoxSave.Slot(9)))Item(9,124,64);
-        if(Has(FoxSave.Slot(10))){Item(10,69,64);p.Glow(77,69,22,0xff9842,.4);}
+        if(Has(FoxSave.Slot(10))){Item(10,63,64);p.Glow(71,69,22,0xff9842,.4);}
         if(Has(FoxSave.Slot(11)))Item(11,12,22);
-        if(Has(FoxSave.Slot(12)))Item(12,6,113,2);
+        if(Has(FoxSave.Slot(12)))Item(12,6,116);
         if(Has(FoxSave.Slot(13)))Item(13,40,130);
-        if(Has(FoxSave.Slot(14)))Item(14,183,117,2);
+        if(Has(FoxSave.Slot(14)))Item(14,184,116);
         if(Has(FoxSave.Slot(15)))Item(15,120,23);
         if(f.RoomToy>0)Item(f.RoomToy+49,bedX>150?bedX-44:bedX+28,Math.Min(132,bedY+10));
-        if(Has(1))p.Glow(40,37,52,0xffad39,.65);
-        if(DateTime.Today.Month==10)Item(31,90,64);
-        else Item(Season switch{"Весна"=>26,"Лето"=>27,"Осень"=>28,_=>29},90,64);
+        if(Has(1))p.Glow(40,35,46,0xffad39,.42);
+        if(DateTime.Today.Month==10)Item(31,108,64);
+        else Item(Season switch{"Весна"=>26,"Лето"=>27,"Осень"=>28,_=>29},108,64);
         foreach(int y in new[]{0,150})R(0,y,224,2,ink);
         R(0,0,2,152,ink);R(222,0,2,152,ink);
-        var scene=Sharp(p.Image(),448);scene.Height=304;return scene;
+        return FoxScene(p.Image());
     }
 
     void DrawFoxWindow(Pixels p,FoxSave f)
@@ -213,19 +222,33 @@ public partial class MainWindow
                 R(96-w,y+level,2*w+1,1,night?0xdbf8ffu:0xfff8bdu);
             }
         }
-        for(int x=67;x<157;x++){
-            int y=43+(int)(Math.Abs(x%41-20)*.87);
-            uint face=x%41>20?0x514b80u:0x75689du;
-            R(x,y,1,80-y,Pixels.Mix(face,tint,night?.56:.13));
-            R(x,y,1,2+(x%41>20?4:0),night?0xb9a3d8u:0xffede0u);
+        var view = new Pixels(90,64);
+        uint rock = night ? 0x48467Bu : sunset ? 0x8B5478u : 0x6482ABu;
+        uint sunlit = night ? 0x7774ADu : sunset ? 0xDE866Du : 0x9ABBD4u;
+        uint snow = night ? 0xCCD4F6u : sunset ? 0xFFE1B7u : 0xF9FDFFu;
+        uint ice = Pixels.Mix(rock,snow,.52);
+        view.Shape(sunlit,(0,29),(12,37),(24,30),(38,40),(51,33),(61,39),(79,26),(90,36),(90,64),(0,64));
+        view.Shape(rock,(59,41),(79,26),(76,34),(80,38),(77,45));
+        view.Shape(ice,(68,35),(79,26),(87,33),(81,31),(80,33),(78,30),(74,34),(74,32));
+        view.Shape(rock,(0,52),(18,38),(23,38),(38,23),(46,31),(50,32),(63,43),(72,39),(90,47),(90,64),(0,64));
+        view.Shape(sunlit,(7,48),(19,38),(23,38),(38,23),(35,33),(29,38),(31,38),(25,45),(21,42));
+        view.Shape(ice,(38,23),(46,31),(50,32),(57,39),(47,34),(48,37),(42,32),(41,34),(36,29));
+        view.Shape(snow,(24,37),(38,23),(37,29),(33,33),(33,31),(30,35),(30,33));
+        view.Stroke(38,25,42,30,snow);
+        view.Stroke(40,36,45,41,sunlit);
+        view.Stroke(31,40,27,44,ice);
+        uint far = Pixels.Mix(trees, tint, night?.66:.38);
+        for(int x=0;x<90;x++)
+        {
+            int y=46+(int)(3*Math.Sin(x*.18)+2*Math.Cos(x*.09));
+            view.Rect(x,y,1,64-y,far);
+            if(x%3==0)view.Spruce(x,y+3,rng.Next(5,11),far,far);
         }
-        for(int x=70;x<156;x+=7){
-            int h=rng.Next(12,28);
-            for(int j=0;j<h;j++){
-                int w=Math.Max(0,j/4-j%5/2);
-                R(x-w,80-h+j,w*2+1,1,winter&&j%6<2?0x9bb7d5u:Pixels.Mix(trees,0x131936,night?.68:.18));
-            }
-        }
+        uint pine = Pixels.Mix(trees,0x101930,night?.78:.38);
+        uint bough = Pixels.Mix(trees,0x273661,night?.48:.12);
+        for(int x=0;x<92;x+=rng.Next(7,12))
+            view.Spruce(x,64,rng.Next(13,25)+(x<14||x>76?8:0),pine,bough,winter);
+        view.Stamp(p,67,16,1);
         if(wet || cfg.Weather=="Снег"){
             for(int j=0;j<52;j++){
                 int x=rng.Next(69,155),y=rng.Next(18,76);
@@ -314,15 +337,20 @@ public partial class MainWindow
                 for(int i=0;i<6;i++){
                     int h=10+(i*7+j)%6+(action&&i==2?2:0);
                     uint[] hues=[0xd36842,0x368d85,0xf1ad60,0x6478b0,0x9e4d72,0x7d9960];
-                    R(10+i*6,25+19*j-h,5,h,hues[(i+j)%6]);R(10+i*6,22+19*j,5,1,0xffd28e);
+                    int spine=10+i*6,top=25+19*j-h;
+                    uint hue=hues[(i+j)%6];
+                    R(spine,top,5,h,hue);
+                    R(spine,top,1,h,Pixels.Mix(hue,light,.4));
+                    R(spine+4,top,1,h,Pixels.Mix(hue,ink,.45));
+                    R(spine,top+1,5,1,0xffd28e);
+                    R(spine+1,top+4,3,2,i%2==0?0xffdda1u:shade);
+                    R(spine,22+19*j,5,1,0xffd28e);
                 }
             }
             R(3,3,48,3,oak);R(3,3,48,1,light);R(7,25,40,2,oak);R(7,44,40,2,oak);
         }
         else{
-            var mini=new Pixels(16,16);
-            RoomMini(mini,40+item,0,0);
-            mini.Stamp(p,3,action?0:2,3);
+            DrawFurnishing(p,item);
             if(action)for(int j=0;j<3;j++){
                 int x=6+j*15,y=15-(frame+5*j)%12;
                 R(x,y,1,5,0xffef99);R(x-2,y+2,5,1,0xffef99);
@@ -341,7 +369,10 @@ public partial class MainWindow
         Add(Den(f),0,0);
         bool animate=AnimateWorld && !cfg.Fox.ReducedMotion && !f.ReducedMotion;
         var slots=new Image?[2];
-        var pet=Sharp(Camp.Fox(true,f.Coat,f.Hat,extraWear:f.ExtraWear),160);
+        var poses=new Dictionary<(bool,int,int,bool),BitmapSource>();
+        var idle=FoxPose(f);
+        var pet=FoxScene(idle);
+        poses[(true,0,0,false)]=(BitmapSource)pet.Source;
         bool sleeping=false;
         int frame=0,focus=-1,until=0;
         void Draw()
@@ -353,15 +384,20 @@ public partial class MainWindow
                 if(slots[i] is not {} image)continue;
                 int item=f.Furnishing(i==1);
                 if(frame!=0 && item is not (Hearth or Aquarium) && i!=focus && frame!=until)continue;
-                image.Source=FurnitureFrame(item,f.FireOff,frame,i==focus);
+                image.Source=VanillaArt ? VanillaFurniture(item,f.FireOff,frame,i==focus)
+                    : FoxTexture(FurnitureFrame(item,f.FireOff,frame,i==focus));
             }
             if(away)return;
             int look=focus<0?0:Math.Sign(f.AnchorX(focus)-f.AnchorX(2));
             int wag=animate&&!sleeping?(int)Math.Round(Math.Sin(frame*.5)*2):0;
-            pet.Source=Camp.Fox(!sleeping,f.Coat,f.Hat,look,wag,animate&&frame%21==19,extraWear:f.ExtraWear);
+            bool blink=animate&&frame%21==19;
+            var key=(!sleeping,look,wag,blink);
+            if(!poses.TryGetValue(key,out var pose))
+                poses[key]=pose=FoxTexture(FoxPose(f,!sleeping,look,wag,blink));
+            pet.Source=pose;
             pet.RenderTransform=look>0?new ScaleTransform(-1,1):Transform.Identity;
-            Canvas.SetLeft(pet,Math.Clamp(f.AnchorX(2)-80+look*36,0,288));
-            Canvas.SetTop(pet,f.AnchorY(2)-(f.HasBed?128:122));
+            Canvas.SetLeft(pet,ScenePosition(Math.Clamp(f.AnchorX(2)-80+look*36,0,288)));
+            Canvas.SetTop(pet,ScenePosition(f.AnchorY(2)-(f.HasBed?128:122)));
         }
         void Interact(int i)
         {
@@ -376,7 +412,7 @@ public partial class MainWindow
             var image=new Image{Width=108,Height=112};
             RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.NearestNeighbor);
             slots[i]=image;
-            int x=f.AnchorX(i)-54,y=f.AnchorY(i)-104;
+            int x=ScenePosition(f.AnchorX(i)-54),y=ScenePosition(f.AnchorY(i)-104);
             if(!interactive){Add(image,x,y);continue;}
             string tip=item switch{
                 Hearth=>"Камин • Зажечь или потушить",Aquarium=>"Аквариум • Покормить рыбок",
@@ -536,11 +572,18 @@ public partial class MainWindow
             for(int i=0;i<names.Length;i++){
                 int k=i,id=toy?(i==0?43:i+49):40+i;
                 var sprite=new Pixels(16,16);
-                if(toy && i!=0)PaintFoxBonus(sprite,id,0,0);else RoomMini(sprite,id,0,0);
+                if (toy && i != 0)
+                {
+                    if (VanillaArt) VanillaIcons.Find(id).Stamp(sprite,0,0,1);
+                    else PaintFoxBonus(sprite,id,0,0);
+                }
+                else if (id == 43) RoomMini(sprite,id,0,0);
                 bool unlocked=id<44||f.HasFind(id);
                 bool selected=toy?f.RoomToy==i:f.Furnishing(right)==i;
                 var cell=new StackPanel();
-                var icon=Sharp(sprite.Image(),48);
+                var icon=toy || i==EmptySlot ? Sharp(sprite.Image(),32) : Sharp(FurnitureFrame(i,false,0,false),54);
+                if(!toy && i!=EmptySlot)icon.Height=56;
+                else icon.Margin=new Thickness(0,12,0,12);
                 if(!unlocked)icon.Opacity=.32;
                 cell.Children.Add(icon);
                 var caption=Text(names[i],16,selected?onAccent:unlocked?ink:muted);

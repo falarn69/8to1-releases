@@ -465,11 +465,131 @@ public partial class MainWindow
                 }
                 Log("PASS themes");return;
             }
-            if(Environment.GetCommandLineArgs().Contains("--fox160"))
+            if(Environment.GetCommandLineArgs().Contains("--fox-art"))
+            {
+                cfg=new Pref{Folder=Path.Combine(output,"art"),Nickname="QA",Lite=true,Season="Зима",Sky="Ночь",Theme=1};
+                var fox=cfg.Fox;
+                fox.Room=0x7fff;
+                fox.WindowStyleId=3;
+                fox.Hat=5;
+                Go(0);
+                FoxHouse();
+                await Shot("house-art");
+                Click("Фото и звук");
+                foreach(int resolution in new[]{16,64,32})
+                {
+                    Click(resolution+"x");
+                    await Shot("texture-"+resolution);
+                    var savedFox=JsonSerializer.Deserialize<Pref>(File.ReadAllText(file))!.Fox;
+                    if(fox.TextureSize!=resolution || savedFox.TextureSize!=resolution)
+                        throw new Exception("Texture setting not saved");
+                    var roomImage=Elements<Image>(popup!).First(img=>img.Width==448);
+                    if(((BitmapSource)roomImage.Source).PixelWidth!=7*resolution)
+                        throw new Exception("Wrong preview resolution");
+                    Click("Назад");
+                    Click("Мини-игры");
+                    Click("Рыбалка");
+                    CheckTextureGrid();
+                    await Shot("pond-"+resolution);
+                    Click("Мини-игры");Click("Раскопки");CheckTextureGrid();
+                    Click("Мини-игры");Click("Поиск клада");CheckTextureGrid();
+                    Click("Мини-игры");Click("Светлячки");CheckTextureGrid();
+                    if(resolution==16)await Shot("meadow-16");
+                    Click("К лисе");Click("В домик");Click("Фото и звук");
+                    void CheckTextureGrid()
+                    {
+                        Root.UpdateLayout();
+                        foreach(var img in Elements<Image>(popup!).Where(img=>img.Width>=52))
+                        {
+                            if(img.Source is BitmapSource bmp && (img.Width*resolution!=64*bmp.PixelWidth ||
+                                img.Height*resolution!=64*bmp.PixelHeight))
+                                throw new Exception($"Scale {resolution} for {img.Width}x{img.Height}");
+                        }
+                    }
+                }
+                Click("Назад");
+                foreach(int resolution in new[]{32,16})
+                {
+                    fox.TextureSize=resolution;
+                    fox.PlaceFurniture(false,0);
+                    fox.PlaceFurniture(true,1);
+                    fox.Hat=5;
+                    fox.Coat=fox.Wall=fox.Floor=0;
+                    fox.WindowStyleId=3;
+                    cfg.Sky="Ночь";
+                    cfg.Season="Зима";
+                    RenderGallery(resolution);
+                }
+                var sheet=new System.Windows.Controls.Primitives.UniformGrid{Columns=8,Rows=7};
+                for(int i=0;i<FoxSave.TotalFinds;i++)
+                {
+                    var icon=FoxFindArt(i,64);
+                    if(icon.Source is not BitmapSource bmp || bmp.PixelWidth!=16 || bmp.PixelHeight!=16)
+                        throw new Exception($"Wrong size for {i}");
+                    var rgba = new uint[256];
+                    bmp.CopyPixels(rgba, 64, 0);
+                    const uint border = 0xff000000 | VanillaIcons.Ink;
+                    bool Fill(int x, int y) => x >= 0 && x < 16 && y >= 0 && y < 16 &&
+                        rgba[y * 16 + x] is not (0 or border);
+                    if (!rgba.Any(c => c != 0 && c != border)) throw new Exception($"Empty icon {i}");
+                    for (int y = 0; y < 16; y++)
+                    for (int x = 0; x < 16; x++)
+                    {
+                        if (Fill(x, y))
+                        {
+                            if (x is 0 or 15 || y is 0 or 15) throw new Exception($"Clipped icon {i}");
+                            continue;
+                        }
+                        bool touches = Fill(x-1,y) || Fill(x+1,y) || Fill(x,y-1) || Fill(x,y+1);
+                        if (rgba[y*16+x] != (touches ? border : 0u))
+                            throw new Exception($"Incorrect border on icon {i} at {x},{y}");
+                    }
+                    var tile=new Border{Child=icon,Background=C((i+i/8)%2==0?"576684":"DCE6EE")};
+                    sheet.Children.Add(tile);
+                }
+                sheet.Measure(new Size(768,672));
+                sheet.Arrange(new Rect(0,0,768,672));
+                var icons=new PngBitmapEncoder();
+                icons.Frames.Add(BitmapFrame.Create(FoxPicture(sheet)));
+                using(var stream=File.Create(Path.Combine(output,"icons-16.png")))icons.Save(stream);
+                Log("PASS room layers");
+                return;
+                void RenderGallery(int resolution)
+                {
+                    var gallery = new System.Windows.Controls.Primitives.UniformGrid { Columns=2, Rows=3 };
+                    for(int i=0;i<6;i++)
+                    {
+                        if(i>0){
+                            fox.PlaceFurniture(false,i==1?2:2*i);
+                            fox.PlaceFurniture(true,i==1?3:2*i+1);
+                            fox.Hat=i==5?7:i;
+                            fox.Coat=i;
+                            fox.Wall=i%4;
+                            fox.Floor=(i+1)%4;
+                            fox.WindowStyleId=i%4;
+                            cfg.Sky=i%2==0?"Закат":"День";
+                            cfg.Season=i%2==0?"Осень":"Лето";
+                        }
+                        var room=RoomView(fox,false);
+                        foreach(var img in Elements<Image>(room))
+                            if(img.Source is BitmapSource bmp && (img.Width*resolution!=64*bmp.PixelWidth || img.Height*resolution!=64*bmp.PixelHeight))
+                                throw new Exception("Off-grid room layer");
+                        gallery.Children.Add(room);
+                    }
+                    gallery.Measure(new Size(896,912));
+                    gallery.Arrange(new Rect(0,0,896,912));
+                    var encoder=new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(FoxPicture(gallery)));
+                    using var stream=File.Create(Path.Combine(output,resolution==16?"rooms-16.png":"rooms-art.png"));
+                    encoder.Save(stream);
+                }
+            }
+            if(Environment.GetCommandLineArgs().Contains("--fox160") || Environment.GetCommandLineArgs().Contains("--fox-vanilla"))
             {
                 cfg=new Pref{Folder=Path.Combine(output,"qa160"),Nickname="QA",Theme=1,Lite=true,Season="Зима"};
                 var fox=cfg.Fox;
                 fox.Name="Рыжая";
+                if(Environment.GetCommandLineArgs().Contains("--fox-vanilla"))fox.TextureSize=16;
                 void CheckPanel()
                 {
                     Root.UpdateLayout();

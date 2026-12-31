@@ -170,7 +170,7 @@ public partial class MainWindow
         var body=Dialog("Лисья почта   /   "+visitor.Name,980);
         var scene=new Grid{Width=448,Height=304};
         scene.Children.Add(RoomView(visitor,true));
-        var other=Sharp(Camp.Fox(true,f.Coat,f.Hat,extraWear:f.ExtraWear),120);
+        var other=FoxScene(FoxPose(f));
         other.RenderTransformOrigin=new Point(.5,.5);
         other.RenderTransform=new ScaleTransform(-1,1);
         other.IsHitTestVisible=false;
@@ -180,7 +180,7 @@ public partial class MainWindow
         right.Children.Add(Text(NatureNames[card.Nature]+"   /   Находки   "+visitor.FoundTotal()+" / "+FoxSave.TotalFinds,16,accent));
         var list=List(right,270);
         for(int i=0;i<FoxSave.TotalFinds;i++)
-            if(visitor.HasFind(i))list.Children.Add(Line(FoxFindArt(i,38),Gap(Text(FoxFindName(i)),10)));
+            if(visitor.HasFind(i))list.Children.Add(Line(FoxFindArt(i,32),Gap(Text(FoxFindName(i)),10)));
         body.Children.Add(Gap(Line(scene,Gap(right,24)),0,0,0,16));
         if(!own&&card.Route>=0&&!card.Joined){
             bool valid=f.JourneyEnd==0&&card.End>FoxNow&&card.End-FoxNow<=FoxSave.TripMinutes[card.Route]*60+120;

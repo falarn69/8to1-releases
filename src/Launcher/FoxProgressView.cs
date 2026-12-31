@@ -104,7 +104,7 @@ public partial class MainWindow
         var f = cfg.Fox;
         if (f.JourneyEnd > 0) { FoxJourneys(); return; }
         var body = Dialog("Забота   /   " + f.Name, 810);
-        var drawing = Sharp(Camp.Fox(true, f.Coat, f.Hat, extraWear: f.ExtraWear), 160);
+        var drawing = FoxScene(FoxPose(f));
         var info = new StackPanel { Width = 468, VerticalAlignment = VerticalAlignment.Center };
         var trust = Type("", 24, accent);
         var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Background = accent };
@@ -129,7 +129,7 @@ public partial class MainWindow
             };
             if (update != null) message.Text = update;
             if (!cfg.Lite && !f.ReducedMotion && update != null)
-                drawing.Source = Camp.Fox(true, f.Coat, f.Hat, 1, 2, true, extraWear: f.ExtraWear);
+                drawing.Source = FoxTexture(FoxPose(f,true,1,2,true));
         }
         PaintMood();
         var pet = ActionButton("Погладить", () =>
@@ -158,39 +158,8 @@ public partial class MainWindow
         FoxClock(body, () =>
         {
             if (f.ReducedMotion || cfg.Lite || drawing.Source == null) return;
-            drawing.Source = Camp.Fox(true, f.Coat, f.Hat, 0, FoxNow % 2 == 0 ? 1 : -1, extraWear: f.ExtraWear);
+            drawing.Source = FoxTexture(FoxPose(f, wag:FoxNow % 2 == 0 ? 1 : -1));
         });
-    }
-
-    static Image FireflyMeadow()
-    {
-        const int width = 292, height = 104;
-        var scene = new Pixels(width, height);
-        var random = new Random(81);
-        for (int y = 0; y < 80; y++)
-            scene.Rect(0, y, width, 1, Pixels.Mix(0x101F3B, 0x385578, (y / 5) / 16d));
-        for (int i = 0; i < 36; i++)
-            scene.Rect(random.Next(width), random.Next(3, 48), 1, 1, i % 4 == 0 ? 0x8FAFCFu : 0x49658Du);
-        for (int x = 0; x < width; x += 4)
-        {
-            int ridge = 59 + (int)(6 * Math.Sin(x / 23d) + 4 * Math.Sin(x / 10d));
-            scene.Rect(x, ridge, 4, 80 - ridge, 0x243D59);
-            int bank = 73 + (int)(4 * Math.Sin(x / 18d));
-            scene.Rect(x, bank, 4, 84 - bank, 0x172F45);
-        }
-        scene.Rect(0, 83, width, 21, 0x112539);
-        scene.Rect(0, 83, width, 4, 0x245056);
-        for (int x = 0; x < width; x += random.Next(3, 10))
-        {
-            int tuft = random.Next(1, 5);
-            scene.Rect(x, 83 - tuft, 2, tuft + 2, 0x306262);
-            scene.Rect(x + 2, 82, 2, 2, 0x245056);
-            scene.Rect(x, random.Next(88, 102), random.Next(2, 6), 1, 0x1D3A48);
-        }
-        var image = Sharp(scene.Image(), width * 2);
-        image.Height = height * 2;
-        image.IsHitTestVisible = false;
-        return image;
     }
 
     void FoxPlay()
@@ -201,44 +170,52 @@ public partial class MainWindow
         var field = new Canvas { Height = 208, ClipToBounds = true };
         field.Children.Add(FireflyMeadow());
         body.Children.Add(Gap(field, 0, 16, 0, 16));
-        var fox = Sharp(Camp.Fox(true, f.Coat, f.Hat, extraWear:f.ExtraWear), 120);
-        Canvas.SetTop(fox, 80);
+        var fox = FoxScene(FoxPose(f));
+        Canvas.SetTop(fox, 48);
         Canvas.SetLeft(fox, 8);
         field.Children.Add(fox);
         int hits = 0;
         var count = Text("0 / 3", 16, brandColor);
         var again = ActionButton("Ещё раз", FoxPlay);
         again.Visibility = Visibility.Collapsed;
-        var flyArt = new Pixels(24, 24);
-        flyArt.Glow(12, 13, 11, 0xFFDE58, .75);
-        flyArt.Rect(10, 9, 4, 6, 0x774632);
-        flyArt.Rect(11, 10, 2, 2, 0xE4A243);
-        for (int wing = 0; wing < 2; wing++)
+        static Pixels FireflyArt()
         {
-            int x = wing == 0 ? 6 : 14;
-            flyArt.Rect(x, 8, 4, 3, 0x94DBDB);
-            flyArt.Rect(x + 1, 8, 2, 1, 0xEAFFFF);
-            flyArt.Rect(x + (wing == 0 ? 2 : 0), 11, 2, 1, 0x63ADCA);
+            var flyArt = new Pixels(36,36);
+            flyArt.Glow(18,20,17,0xFFDC48,.72);
+            for(int wing=0;wing<2;wing++)
+            {
+                int x=wing==0?11:25;
+                flyArt.Oval(x,14,5,3,0x294663);
+                flyArt.Oval(x,14,4,2,0x6ECBD0);
+                flyArt.Rect(x-2,12,4,1,0xDEFFFF);
+                flyArt.Rect(x-2,13,2,1,0xFFFFFF);
+                flyArt.Stroke(18,14,x,9,0x302039);
+            }
+            flyArt.Oval(18,17,4,6,0x39263B);
+            flyArt.Rect(16,13,1,2,0xFFFFFF);
+            flyArt.Rect(20,13,1,2,0xFFFFFF);
+            flyArt.Oval(18,20,4,4,0xFFB63F);
+            flyArt.Oval(18,20,3,3,0xFFEB66);
+            flyArt.Rect(17,18,3,3,0xFFFFED);
+            return flyArt;
         }
-        flyArt.Rect(10, 12, 4, 3, 0xFFE86A);
-        flyArt.Rect(11, 12, 2, 2, 0xFFFFDA);
-        flyArt.Rect(11, 15, 2, 1, 0xFFBC43);
-        var fly = ButtonFor(Sharp(flyArt.Image(), 72), () => { }, "Светлячок");
+        var art=VanillaArt?VanillaFirefly():FireflyArt();
+        var fly = ButtonFor(FoxScene(art.Image()), () => { }, "Светлячок");
         fly.Style = (Style)FindResource("Pet");
         field.Children.Add(fly);
         int last = -1;
         void Move()
         {
             int next = last < 0 ? Random.Shared.Next(5) : (last + Random.Shared.Next(1, 5)) % 5;
-            Canvas.SetLeft(fly, 24 + next * 116);
-            Canvas.SetTop(fly, 4 + Random.Shared.Next(16) * 2);
+            Canvas.SetLeft(fly, next==3 ? 332 : 24 + next * 116);
+            Canvas.SetTop(fly, ScenePosition(4 + Random.Shared.Next(16) * 2));
             last = next;
         }
         fly.Click += (_, _) =>
         {
             if (hits >= 3) return;
             hits++;
-            Canvas.SetLeft(fox, Math.Clamp(Canvas.GetLeft(fly) - 24, 8, 456));
+            Canvas.SetLeft(fox, Math.Clamp(Canvas.GetLeft(fly) - 44, 8, 416));
             count.Text = hits + " / 3";
             if (hits < 3) { Move(); return; }
             fly.Visibility = Visibility.Collapsed;

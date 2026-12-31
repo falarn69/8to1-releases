@@ -122,12 +122,24 @@ public partial class MainWindow
         return pixels;
     }
 
-    static Image FoxFindArt(int id, int size = 48, bool silhouette = false)
+    Image FoxFindArt(int id, int size = 48, bool silhouette = false)
     {
+        if (!VanillaArt && !silhouette && size==64)
+        {
+            if (id<20 && LargeDecor(id)) return ItemArt(id,64);
+            if (id is >=20 and <=25 or 27) return DigFind(id,64);
+        }
         var pixels = new Pixels(16, 16);
-        if (id < FoxSave.Count) PaintItem(pixels, id, 0, 0);
-        else PaintFoxBonus(pixels, id, 0, 0);
-        pixels = FinishFind(pixels);
+        if (VanillaArt)
+        {
+            VanillaIcons.Find(id).Stamp(pixels, 0, 0, 1);
+        }
+        else
+        {
+            if (id < FoxSave.Count) PaintItem(pixels, id, 0, 0);
+            else PaintFoxBonus(pixels, id, 0, 0);
+            pixels = FinishFind(pixels);
+        }
         if (silhouette)
         {
             var colors = new uint[256];
