@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Обсуждения сообщества
+    url: https://github.com/falarn69/8to1-releases/discussions
+    about: Покажи свой домик, поделись сборкой или обсуди 8to1 с другими игроками.
+  - name: Руководство по 8to1
+    url: https://github.com/falarn69/8to1-releases/blob/main/docs/guide.md
+    about: Установка, моды, игра с друзьями и диагностика.

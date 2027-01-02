@@ -1,0 +1,17 @@
+name: Предложить функцию
+description: Новая возможность или улучшение того, что уже есть.
+title: "[Идея] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что добавить или изменить?
+      placeholder: Хочу сохранять несколько комплектов одежды для лисы и переключать их одним нажатием.
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: Когда это пригодится?
+      description: Опиши пример или приложи набросок. Убери личные данные перед публикацией.

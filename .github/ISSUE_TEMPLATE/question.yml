@@ -1,0 +1,21 @@
+name: Задать вопрос
+description: Нужна помощь с лаунчером, сборкой или игрой с друзьями.
+title: "[Вопрос] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ответ уже может быть в [руководстве](https://github.com/falarn69/8to1-releases/blob/main/docs/guide.md). Вопрос будет виден всем. Не публикуй личные данные, пароли, коды входа и полные журналы.
+  - type: textarea
+    id: question
+    attributes:
+      label: С чем нужна помощь?
+      placeholder: Как сравнить мою сборку со сборкой друга?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Что ты уже пробовал?
+      description: Если вопрос про игру, укажи версию Minecraft и загрузчик.

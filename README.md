@@ -16,7 +16,8 @@
   <a href="https://github.com/falarn69/8to1-releases/releases">Все выпуски</a> ·
   <a href="https://github.com/falarn69/8to1-releases/releases/download/v0.16.1/SHA256SUMS.txt">SHA-256</a> ·
   <a href="docs/guide.md">Руководство</a> ·
-  <a href="https://github.com/falarn69/8to1-releases/issues/new?template=bug.md">Сообщить об ошибке</a>
+  <a href="https://github.com/falarn69/8to1-releases/issues/new/choose">Обратная связь</a> ·
+  <a href="https://github.com/falarn69/8to1-releases/discussions">Обсуждения</a>
 </p>
 
 [![Главный экран 8to1 с зимним пейзажем и входом в домик](docs/images/home.png)](docs/images/home.png)
@@ -75,6 +76,14 @@ dotnet build src/Launcher/LauncherLab.csproj -c Release
 Для создания установщика понадобятся PowerShell 7 и WiX 5. [Подробнее о сборке](docs/guide.md#сборка-из-исходников).
 
 </details>
+
+---
+
+## Обратная связь
+
+[Сообщить об ошибке](https://github.com/falarn69/8to1-releases/issues/new?template=bug.yml) · [Предложить функцию](https://github.com/falarn69/8to1-releases/issues/new?template=idea.yml) · [Задать вопрос](https://github.com/falarn69/8to1-releases/issues/new?template=question.yml)
+
+В [обсуждениях](https://github.com/falarn69/8to1-releases/discussions) можно показать свой домик, поделиться сборкой и обсудить обновления. Перед публикацией проверь, что на снимках нет личных данных.
 
 ---
 

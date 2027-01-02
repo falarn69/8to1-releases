@@ -10,7 +10,7 @@ public partial class MainWindow
     async Task<LauncherRelease?> FindRelease(CancellationToken token)
     {
         var asm=typeof(MainWindow).Assembly;
-        var repo=asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="ReleaseRepository")?.Value??"falarn69/8to1-releases";
+        var repo=ReleaseRepository();
         if(!Regex.IsMatch(repo,@"\A[A-Za-z0-9-]+/[A-Za-z0-9][A-Za-z0-9_.-]*\z"))return null;
         Version best=new(asm.GetName().Version!.ToString(3));
         LauncherRelease? result=null;
@@ -64,10 +64,36 @@ public partial class MainWindow
         buttons.Children.Add(Gap(ActionButton("Отмена",Dismiss),8));
     }
 
+    static string ReleaseRepository() => typeof(MainWindow).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "ReleaseRepository")?.Value ?? "falarn69/8to1-releases";
+
+    void Feedback()
+    {
+        var body = Dialog("Обратная связь", 700);
+        var repo = ReleaseRepository();
+        if (Regex.IsMatch(repo, @"\A[A-Za-z0-9-]+/[A-Za-z0-9][A-Za-z0-9_.-]*\z"))
+        {
+            body.Children.Add(Explain("Выбери тему. В браузере откроется GitHub. Чтобы написать, войди в аккаунт GitHub."));
+            void Link(string title, string path)
+            {
+                var button = ActionButton(title, () => Open($"https://github.com/{repo}/{path}"));
+                body.Children.Add(Gap(button, 0, 8));
+            }
+            Link("Сообщить об ошибке", "issues/new?template=bug.yml");
+            Link("Предложить функцию", "issues/new?template=idea.yml");
+            Link("Задать вопрос", "issues/new?template=question.yml");
+            Link("Обсуждения сообщества", "discussions");
+            body.Children.Add(Gap(Explain("Сообщения видны всем. Убери личные данные со снимков. Не публикуй пароли, коды входа и полные журналы."), 0, 14));
+        }
+        else body.Children.Add(Explain("Для этой сборки не указан репозиторий GitHub."));
+        body.Children.Add(Gap(ActionButton("Закрыть", Dismiss), 0, 16));
+    }
+
     void About8to1(bool updates=false)
     {
         var asm=typeof(MainWindow).Assembly;
-        var repo=asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="ReleaseRepository")?.Value??"falarn69/8to1-releases";
+        var repo=ReleaseRepository();
         var version=asm.GetName().Version!;
         var body=Dialog((updates?"Обновления   /   ":"8to1   /   ")+version.ToString(3),760);
         if(!updates){
@@ -100,7 +126,7 @@ public partial class MainWindow
         };
         links.Children.Add(check);
         links.Children.Add(Gap(ActionButton("Выпуски",()=>Open("https://github.com/"+repo+"/releases")),8));
-        links.Children.Add(Gap(ActionButton("Помощь",()=>Open("https://github.com/"+repo+"/issues")),8));
+        links.Children.Add(Gap(ActionButton("Помощь",Feedback),8));
         links.Children.Add(Gap(ActionButton("Закрыть",Dismiss),8));
         body.Children.Add(Gap(links,0,15));
         if(updates)check.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
