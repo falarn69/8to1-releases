@@ -12,7 +12,7 @@ internal static partial class Camp
         var (rust, coat, cream, light) = CoatPalette(fox.Coat);
         uint deep = Pixels.Mix(rust, ink, .42), sand = Pixels.Mix(cream, rust, .30);
         int wear = fox.ExtraWear;
-        p.Oval(40, 62, 33, 3, 0x392239);
+        p.Contact(40,62,33,3);
         p.Shape(ink, (17,57),(21,42),(36,33),(48,32),(55,35),(60,42),(60,58),(55,62),(18,62));
         p.Shape(rust, (20,56),(27,41),(38,34),(48,34),(54,37),(58,43),(58,57),(54,60),(20,60));
         p.Shape(coat,(25,43),(39,34),(48,34),(54,37),(57,43),(53,49),(39,48),(36,52),(25,49));
@@ -69,9 +69,20 @@ internal static partial class Camp
         void R(int x,int y,int w,int h,uint c) => p.Rect(x,y+drop,w,h,c);
         if (fox.Hat==2 || (wear&8)!=0)
         {
-            R(12,44,24,6,ink); R(14,45,21,4,0xB83451);
-            if (fox.Hat==2) { R(13,44,23,4,0x31889B); R(15,44,20,1,0x8EFFEF); R(32,47,5,7,0x42BEB7); R(34,52,7,2,0x21818A); }
-            if ((wear&8)!=0) { p.Oval(25,49+drop,3,3,ink); p.Oval(25,49+drop,2,2,0xF4A328); R(24,48,2,1,0xFFF6AB); }
+            void Fold(uint color,params (int X,int Y)[] corners) =>
+                p.Shape(color,corners.Select(pt=>(pt.X,pt.Y+drop)).ToArray());
+            Fold(ink,(10,43),(30,43),(37,40),(38,45),(34,49),(23,52),(15,51),(11,49));
+            Fold(fox.Hat==2?0x268F98u:0xB83451u,(12,44),(31,44),(36,42),(36,45),(31,48),(22,51),(14,49));
+            if (fox.Hat==2)
+            {
+                Fold(ink,(31,46),(35,43),(39,47),(42,49),(39,53),(36,51),(38,55),(32,57),(29,50));
+                Fold(0x205562,(34,45),(38,47),(41,49),(39,51),(33,48));
+                Fold(0x39ABAA,(31,47),(35,46),(35,50),(37,54),(33,55),(30,50));
+                p.Stroke(32,53+drop,36,52+drop,0x98E6CE);
+                R(32,55,1,2,0x268F98);R(35,54,1,2,0x268F98);
+                p.Stroke(16,49+drop,22,50+drop,0x6AC9B9);
+            }
+            if ((wear&8)!=0) { p.Oval(24,52+drop,3,3,ink); p.Oval(24,52+drop,2,2,0xF4A328); R(23,51,2,1,0xFFF6AB); }
         }
 
         // Both ears and cheeks use the same outline, mirrored about the muzzle.
@@ -117,7 +128,10 @@ internal static partial class Camp
     {
         const uint ink=0x291E35, gold=0xFFB63F, pale=0xFFF1B6;
         void R(int x,int y,int w,int h,uint c)=>p.Rect(x,y+drop,w,h,c);
-        if((wear&32)!=0){R(8,27,30,4,0x414691); R(9,27,28,1,0x7FCDF1);R(21,28,4,2,pale);}
+        if((wear&32)!=0){
+            p.Shape(ink,(7,26+drop),(35,25+drop),(39,27+drop),(40,35+drop),(37,33+drop),(35,35+drop),(35,30+drop),(9,31+drop));
+            R(9,27,28,3,0x78509E);R(11,27,21,1,0xBB92D7);R(34,27,3,2,gold);
+        }
         switch(hat)
         {
             case 1:
@@ -126,11 +140,16 @@ internal static partial class Camp
                     R(23-w,15+y,w*2,1,ink); R(24-w,15+y,w*2-2,1,y<5?0xF37550u:0xC93546u);
                 }
                 R(8,25,30,5,ink); R(9,26,28,3,0xFFE7BD); R(11,26,23,1,0xFFFFEF);
+                for(int x=12;x<36;x+=4) R(x,27,1,2,0xCEA685);
+                for(int x=15;x<30;x+=4) p.Stroke(x,24+drop,20+(x-15)/2,18+drop,0xF47970);
                 p.Oval(22,14+drop,4,3,ink);p.Oval(22,14+drop,3,2,pale); break;
             case 3:
                 R(12,24,22,6,ink);R(13,25,20,4,gold);
                 foreach(int x in new[]{13,21,29}){
-                    int y=x==21?17:20;R(x-1,y,6,7,ink);R(x,y+1,4,6,gold);R(x,y+1,2,3,pale);
+                    int y=(x==21?16:19)+drop;
+                    p.Shape(ink,(x+1,y),(x+5,25+drop),(x-2,25+drop));
+                    p.Shape(gold,(x+1,y+2),(x+4,26+drop),(x-1,26+drop));
+                    p.Stroke(x+1,y+2,x,24+drop,pale);
                 }
                 R(14,27,18,1,pale);R(20,24,6,5,0xA55732);R(21,25,4,3,0x3BB5C2);R(22,25,2,1,0xBDFFF6);break;
             case 4:
@@ -152,13 +171,15 @@ internal static partial class Camp
                 R(6,26,34,4,ink); R(8,27,30,1,0xAD7CD2);R(13,23,19,3,gold);
                 R(20,22,6,5,ink);R(21,23,4,3,0x75DFDE);R(34,7,1,5,pale);R(32,9,5,1,pale);break;
             case 7:
-                R(8,13,30,4,ink);R(11,14,24,1,0x76E7DC);
+                p.Shape(ink,(4,30+drop),(5,20+drop),(11,14+drop),(17,11+drop),(29,11+drop),(36,14+drop),(41,21+drop),(42,31+drop),(38,31+drop),(37,21+drop),(32,16+drop),(27,15+drop),(18,15+drop),(12,17+drop),(8,22+drop),(8,30+drop));
+                p.Stroke(10,17+drop,17,13+drop,0x76E7DC);R(17,12,11,1,0x76E7DC);
                 foreach(int x in new[]{3,36}){
-                    R(x+2,16,3,17,ink);R(x,29,7,12,ink);R(x+1,30,5,9,0x288CA2);
+                    R(x,29,7,12,ink);R(x+1,30,5,9,0x288CA2);
                     R(x+2,31,2,6,0x7FF3E0);R(x+1,38,5,1,0x214B79);
                 }break;
         }
         if((wear&4)!=0){
+            p.Shape(ink,(30,19+drop),(34,19+drop),(37,22+drop),(42,18+drop),(44,20+drop),(43,27+drop),(39,28+drop),(36,26+drop),(32,28+drop),(30,26+drop));
             R(31,20,5,7,0xB32E55);R(38,20,5,7,0xD43F60);R(32,21,2,2,0xFF8F89);
             R(39,21,3,2,0xFF8F89);R(35,22,4,4,ink);R(36,23,2,2,gold);
         }

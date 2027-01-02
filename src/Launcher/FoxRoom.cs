@@ -134,6 +134,7 @@ public partial class MainWindow
         DrawFoxWindow(p,f);
         void Shelf(int x,int y,int w)
         {
+            p.Contact(x+w/2,y+6,w/2,3);
             R(x,y,w,6,ink);R(x+1,y,w-2,3,0xad583e);R(x+1,y,w-2,1,0xffbf74);
             foreach(int a in new[]{x+4,x+w-9})R(a,y+5,5,4,shade);
         }
@@ -144,13 +145,24 @@ public partial class MainWindow
             R(38,118,148,21,shade);R(42,115,140,26,0x732f46);R(45,117,134,22,0xe79b57);
             R(47,119,130,18,0xb03d42);R(52,121,120,14,0x882c43);
             for(int x=46;x<180;x+=6){R(x,141,3,3,0xf5bd77);R(x,113,3,2,0xf5bd77);}
-            foreach(int x in new[]{57,166})for(int y=-5;y<=5;y++)R(x-5+Math.Abs(y),128+y,11-2*Math.Abs(y),1,0xffb05f);
+            foreach (int x in new[]{51,172})
+            {
+                for (int dy=-3;dy<=3;dy++)
+                    R(x-3+Math.Abs(dy),128+dy,7-2*Math.Abs(dy),1,0xF5A25C);
+                R(x-1,127,3,3,0x9E3D43);
+            }
+            for (int x=58;x<170;x+=6)
+            {
+                R(x,120,2,1,0xD8744F);
+                R(x,136,2,1,0xD8744F);
+            }
         }
         int bedX=f.AnchorX(2)/2,bedY=f.AnchorY(2)/2;
         void Bed(int x,int y,int w,int h,uint color)=>R(bedX+x,bedY+y,w,h,color);
-        Bed(-33,7,66,5,0x452236);Bed(-26,12,53,2,0x5f2836);
+        LightRoom(p,f);
         if(f.HasBed)
         {
+            p.Contact(bedX,bedY+9,37,6);
             p.Oval(bedX,bedY,36,13,ink);
             p.Oval(bedX,bedY,34,11,0x842E42);
             p.Oval(bedX,bedY-2,34,10,0xE56A54);
@@ -186,11 +198,15 @@ public partial class MainWindow
         if(Has(FoxSave.Slot(9)))Item(9,124,64);
         if(Has(FoxSave.Slot(10))){Item(10,63,64);p.Glow(71,69,22,0xff9842,.4);}
         if(Has(FoxSave.Slot(11)))Item(11,12,22);
-        if(Has(FoxSave.Slot(12)))Item(12,6,116);
-        if(Has(FoxSave.Slot(13)))Item(13,40,130);
-        if(Has(FoxSave.Slot(14)))Item(14,184,116);
-        if(Has(FoxSave.Slot(15)))Item(15,120,23);
-        if(f.RoomToy>0)Item(f.RoomToy+49,bedX>150?bedX-44:bedX+28,Math.Min(132,bedY+10));
+        if(Has(FoxSave.Slot(12))){p.Contact(22,144,16,3);Item(12,6,116);}
+        if(Has(FoxSave.Slot(13))){p.Contact(45,144,8,2);Item(13,37,130);}
+        if(Has(FoxSave.Slot(14))){p.Contact(200,144,17,3);Item(14,184,116);}
+        if(Has(FoxSave.Slot(15)))
+        {
+            R(129,13,1,10,0xAF7657);
+            R(128,20,3,2,gold);
+            VanillaIcons.Find(15).Stamp(p,122,21,1);
+        }
         if(Has(1))p.Glow(40,35,46,0xffad39,.42);
         if(DateTime.Today.Month==10)Item(31,108,64);
         else Item(Season switch{"Весна"=>26,"Лето"=>27,"Осень"=>28,_=>29},108,64);
@@ -202,30 +218,38 @@ public partial class MainWindow
     void DrawFoxWindow(Pixels p,FoxSave f)
     {
         void R(int x,int y,int w,int h,uint color)=>p.Rect(x,y,w,h,color);
-        bool night=Phase=="Ночь",sunset=Phase=="Закат",winter=Season=="Зима";
+        bool night=Phase=="Ночь",sunset=Phase=="Закат",dawn=Phase=="Рассвет",winter=Season=="Зима";
         bool wet=cfg.Weather is "Гроза" or "Дождь";
-        uint top=night?0x102045u:sunset?0x693e82u:0x267bc9u;
-        uint horizon=night?0x8770bdu:sunset?0xffb364u:0xffefbdu;
-        uint tint=night?0x1e2048u:0x425579u;
+        uint top=dawn?0x655E9Cu:night?0x102045u:sunset?0x693e82u:0x267bc9u;
+        uint horizon=dawn?0xFFE0A6u:night?0x8770bdu:sunset?0xffb364u:0xffefbdu;
+        uint tint=dawn?0x9E789Au:night?0x1e2048u:0x425579u;
         uint trees=Season switch{"Зима"=>0x38698eu,"Осень"=>0xa34937u,"Лето"=>0x167265u,_=>0x5d9d65u};
         var rng=new Random(416);
         for(int y=0;y<64;y++){
-            uint hue=Pixels.Mix(top,horizon,Math.Min(1,y/44d));
+            uint hue = dawn
+                ? y<21 ? Pixels.Mix(top,0xF3979A,y/21d) : Pixels.Mix(0xF3979A,horizon,(y-21)/16d)
+                : Pixels.Mix(top,horizon,Math.Min(1,y/44d));
             R(67,y+16,90,1,wet?Pixels.Mix(hue,tint,.62):hue);
         }
         if(night)for(int j=0;j<36;j++)R(rng.Next(68,155),rng.Next(16,51),1,1,0xffe6d9);
         if(!wet){
-            int level=sunset?43:32;
+            int level=dawn?45:sunset?43:32;
+            if (dawn)
+            {
+                R(74,33,12,1,0xFFC0AC); R(77,32,5,1,0xEBA2B4);
+                R(108,38,19,1,0xFFE1AD); R(115,37,8,1,0xFFA5A0);
+                R(138,29,12,1,0xF197AE);
+            }
             p.Glow(96,level,21,night?0x7ae8ffu:0xffd95du,.63);
             for(int y=-7;y<=7;y++){
-                int w=(int)Math.Sqrt(52-y*y);
+                int w=(int)Math.Sqrt(57-y*y);
                 R(96-w,y+level,2*w+1,1,night?0xdbf8ffu:0xfff8bdu);
             }
         }
         var view = new Pixels(90,64);
-        uint rock = night ? 0x48467Bu : sunset ? 0x8B5478u : 0x6482ABu;
-        uint sunlit = night ? 0x7774ADu : sunset ? 0xDE866Du : 0x9ABBD4u;
-        uint snow = night ? 0xCCD4F6u : sunset ? 0xFFE1B7u : 0xF9FDFFu;
+        uint rock = dawn ? 0x76618Bu : night ? 0x48467Bu : sunset ? 0x8B5478u : 0x6482ABu;
+        uint sunlit = dawn ? 0xEA9090u : night ? 0x7774ADu : sunset ? 0xDE866Du : 0x9ABBD4u;
+        uint snow = dawn ? 0xFFEACBu : night ? 0xCCD4F6u : sunset ? 0xFFE1B7u : 0xF9FDFFu;
         uint ice = Pixels.Mix(rock,snow,.52);
         view.Shape(sunlit,(0,29),(12,37),(24,30),(38,40),(51,33),(61,39),(79,26),(90,36),(90,64),(0,64));
         view.Shape(rock,(59,41),(79,26),(76,34),(80,38),(77,45));
@@ -237,7 +261,7 @@ public partial class MainWindow
         view.Stroke(38,25,42,30,snow);
         view.Stroke(40,36,45,41,sunlit);
         view.Stroke(31,40,27,44,ice);
-        uint far = Pixels.Mix(trees, tint, night?.66:.38);
+        uint far = Pixels.Mix(trees, tint, dawn?.72:night?.66:.38);
         for(int x=0;x<90;x++)
         {
             int y=46+(int)(3*Math.Sin(x*.18)+2*Math.Cos(x*.09));
@@ -282,7 +306,7 @@ public partial class MainWindow
         var p=new Pixels(54,56);
         void R(int x,int y,int w,int h,uint color)=>p.Rect(x,y,w,h,color);
         const uint ink=0x241d35,shade=0x583346,oak=0xb65a3c,light=0xf7a758;
-        R(1,48,52,4,0x382334);
+        p.Contact(27,49,item is 5 or 8 or 9 ? 18 : 26,3);
         if(item==Hearth){
             R(3,10,48,39,ink);R(5,12,44,35,shade);
             for(int y=15;y<45;y+=6)
@@ -366,7 +390,8 @@ public partial class MainWindow
         {
             Canvas.SetLeft(child,x);Canvas.SetTop(child,y);canvas.Children.Add(child);
         }
-        Add(Den(f),0,0);
+        var backdrop = Den(f);
+        Add(backdrop,0,0);
         bool animate=AnimateWorld && !cfg.Fox.ReducedMotion && !f.ReducedMotion;
         var slots=new Image?[2];
         var poses=new Dictionary<(bool,int,int,bool),BitmapSource>();
@@ -375,6 +400,7 @@ public partial class MainWindow
         poses[(true,0,0,false)]=(BitmapSource)pet.Source;
         bool sleeping=false;
         int frame=0,focus=-1,until=0;
+        int paws = ScenePosition(f.HasBed ? f.AnchorY(2)-4 : Math.Min(272,f.AnchorY(2)+16));
         void Draw()
         {
             bool away=f.JourneyEnd>FoxNow;
@@ -396,13 +422,18 @@ public partial class MainWindow
                 poses[key]=pose=FoxTexture(FoxPose(f,!sleeping,look,wag,blink));
             pet.Source=pose;
             pet.RenderTransform=look>0?new ScaleTransform(-1,1):Transform.Identity;
-            Canvas.SetLeft(pet,ScenePosition(Math.Clamp(f.AnchorX(2)-80+look*36,0,288)));
-            Canvas.SetTop(pet,ScenePosition(f.AnchorY(2)-(f.HasBed?128:122)));
+            Canvas.SetLeft(pet,ScenePosition(Math.Clamp(f.AnchorX(2)-80+look*4,0,288)));
+            Canvas.SetTop(pet,paws-124);
         }
         void Interact(int i)
         {
             int item=f.Furnishing(i==1);
-            if(item==Hearth){f.FireOff=!f.FireOff;if(f==cfg.Fox)Save();}
+            if (item==Hearth)
+            {
+                f.FireOff=!f.FireOff;
+                backdrop.Source=Den(f).Source;
+                if(f==cfg.Fox)Save();
+            }
             focus=i;until=frame+16;sleeping=false;
             Draw();
         }
@@ -424,6 +455,7 @@ public partial class MainWindow
         pet.RenderTransformOrigin=new Point(.5,.5);
         pet.IsHitTestVisible=false;
         Add(pet,144,108);
+        AddFloorToy(canvas,f);
         if(interactive && f.JourneyEnd<=FoxNow){
             var petArea=ButtonFor(new Border{Background=Brushes.Transparent,Width=146,Height=102},()=>{
                 if(f.HasBed){
@@ -435,7 +467,7 @@ public partial class MainWindow
             },f.HasBed?"Лежанка":"Погладить");
             petArea.Style=(Style)FindResource("Pet");
             petArea.ToolTip=f.HasBed?"Лежанка • Уложить или разбудить":"Погладить лису";
-            Add(petArea,f.AnchorX(2)-73,f.AnchorY(2)-82);
+            Add(petArea,f.AnchorX(2)-73,paws-82);
         }
         Draw();
         if(animate){
@@ -474,7 +506,13 @@ public partial class MainWindow
             tools.Children.Clear();
             var room=(Canvas)RoomView(f,page!=1);
             preview.Children.Add(room);
-            preview.Children.Add(Gap(Explain(page==1?"Тяни мебель или место лисы по полу. Брось на другой предмет, чтобы поменять их местами.":"Нажми на камин, чтобы зажечь огонь, или на аквариум, чтобы покормить рыбок."),0,12));
+            string tip = page switch
+            {
+                1 => "Перетащи мебель или лису. Чтобы поменять их местами, перенеси один предмет на другой.",
+                2 => "Выбери игрушку справа. Она займёт свободное место перед лисой.",
+                _ => "Выбери стены, пол и вид окна. Изменения сразу видны в комнате."
+            };
+            preview.Children.Add(Gap(Explain(tip),0,12));
             note.Text="Изменения сохраняются сразу";
             reset.IsEnabled=f.Cottage!=original||!plan.SequenceEqual(f.FloorPlan);
             if(page==1)
@@ -483,7 +521,7 @@ public partial class MainWindow
                 {
                     int slot=index;
                     int width=slot==2?144:108;
-                    int topOffset=slot==2?84:102;
+                    int topOffset=slot==2 ? (f.HasBed ? 84 : 82-Math.Min(16,272-f.AnchorY(2))) : 102;
                     string label=slot==2?"Место лисы":RoomItems[f.Furnishing(slot==1)];
                     var handle=new Border{Width=width,Height=104,BorderThickness=new Thickness(2),
                         BorderBrush=slot==(right?1:0)?accent:C("708AB8D8"),Background=Brushes.Transparent,
@@ -565,29 +603,28 @@ public partial class MainWindow
                 })));
                 tools.Children.Add(Gap(sides,0,0,0,12));
             }
-            var list=new UniformGrid{Columns=5};
-            tools.Children.Add(list);
             bool toy=page==2;
+            var list=new UniformGrid{Columns=toy?3:5};
+            tools.Children.Add(list);
             var names=toy?ToyNames:RoomItems;
-            for(int i=0;i<names.Length;i++){
-                int k=i,id=toy?(i==0?43:i+49):40+i;
+            for(int i=toy?1:0;i<names.Length;i++){
+                int k=i,id=toy?i+49:40+i;
                 var sprite=new Pixels(16,16);
-                if (toy && i != 0)
+                if (toy)
                 {
-                    if (VanillaArt) VanillaIcons.Find(id).Stamp(sprite,0,0,1);
-                    else PaintFoxBonus(sprite,id,0,0);
+                    VanillaIcons.Find(id).Stamp(sprite,0,0,1);
                 }
                 else if (id == 43) RoomMini(sprite,id,0,0);
                 bool unlocked=id<44||f.HasFind(id);
                 bool selected=toy?f.RoomToy==i:f.Furnishing(right)==i;
                 var cell=new StackPanel();
-                var icon=toy || i==EmptySlot ? Sharp(sprite.Image(),32) : Sharp(FurnitureFrame(i,false,0,false),54);
+                var icon=toy || i==EmptySlot ? Sharp(sprite.Image(),toy?48:32) : Sharp(FurnitureFrame(i,false,0,false),54);
                 if(!toy && i!=EmptySlot)icon.Height=56;
-                else icon.Margin=new Thickness(0,12,0,12);
+                else icon.Margin=toy?new Thickness(0,4,0,4):new Thickness(0,12,0,12);
                 if(!unlocked)icon.Opacity=.32;
                 cell.Children.Add(icon);
                 var caption=Text(names[i],16,selected?onAccent:unlocked?ink:muted);
-                cell.Children.Add(Gap(new Viewbox{Child=caption,MaxWidth=88,StretchDirection=StretchDirection.DownOnly},0,6));
+                cell.Children.Add(Gap(new Viewbox{Child=caption,MaxWidth=toy?150:88,StretchDirection=StretchDirection.DownOnly},0,6));
                 var button=ButtonFor(cell,()=>{
                     if(!unlocked){note.Text=names[k]+" • Найди в экспедиции или в подарке";return;}
                     Set(()=>{
@@ -600,7 +637,14 @@ public partial class MainWindow
                 button.Height=92;
                 list.Children.Add(Gap(button,0,0,5,6));
             }
-            tools.Children.Add(Gap(Explain(toy?"Игрушка появится рядом с лисой. Больше игрушек можно найти в экспедициях.":"Выбери место в комнате и нажми на предмет. Рамка показывает выбранное место."),0,8));
+            if (toy)
+            {
+                var remove=ActionButton("Убрать игрушку",()=>Set(()=>f.RoomToy=0));
+                remove.IsEnabled=f.RoomToy!=0;
+                tools.Children.Add(Gap(remove,0,8));
+                tools.Children.Add(Gap(Explain("Новые игрушки можно найти в экспедициях и подарках."),0,10));
+            }
+            else tools.Children.Add(Gap(Explain("Выбери место в комнате и нажми на предмет. Рамка показывает выбранное место."),0,8));
         }
         Draw();
     }

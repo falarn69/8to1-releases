@@ -469,7 +469,91 @@ public partial class MainWindow
             {
                 cfg=new Pref{Folder=Path.Combine(output,"art"),Nickname="QA",Lite=true,Season="Зима",Sky="Ночь",Theme=1};
                 var fox=cfg.Fox;
+                int originalTexture = fox.TextureSize;
+                int[] wearIds = [4,5,6,16,17,18,19,32,33,34,35,36,37,38,39];
+                foreach(int resolution in new[]{16,32,64})
+                {
+                    fox.TextureSize=resolution;
+                    var board=new System.Windows.Controls.Primitives.UniformGrid { Columns=3, Rows=5 };
+                    foreach(int wearId in wearIds)
+                    {
+                        var tile=new Canvas { Width=232,Height=130,Background=C("242C42") };
+                        var item=FoxFindArt(wearId,64);
+                        Canvas.SetLeft(item,10);Canvas.SetTop(item,31);tile.Children.Add(item);
+                        var model=new FoxSave { Hat=FoxSave.HatId(wearId),ExtraWear=wearId>=32?1<<(wearId-32):0 };
+                        var portrait=FoxScene(FoxPose(model));
+                        Canvas.SetLeft(portrait,72);Canvas.SetTop(portrait,-10);tile.Children.Add(portrait);
+                        board.Children.Add(tile);
+                    }
+                    board.Measure(new Size(696,650));board.Arrange(new Rect(0,0,696,650));
+                    var proof=new PngBitmapEncoder();
+                    proof.Frames.Add(BitmapFrame.Create(FoxPicture(board)));
+                    using var picture=File.Create(Path.Combine(output,$"wear-{resolution}.png"));
+                    proof.Save(picture);
+                }
+                fox.TextureSize=originalTexture;
                 fox.Room=0x7fff;
+                Array.Fill(fox.Finds,1);
+                Array.Fill(fox.BonusFinds,1);
+                fox.RoomToy=1;
+                fox.PlaceFurniture(true,4);
+                fox.Coat=3;
+                cfg.Theme=4;
+                Palette();
+                Go(0);
+                WorldOptions();
+                Click("Рассвет");
+                await Shot("dawn-options");
+                Click("Готово");
+                await Shot("dawn");
+                if(Phase!="Рассвет")throw new Exception("Dawn not selected");
+                FoxHouse();
+                Click("Облик");
+                await Shot("dawn-style");
+                Click("Интерьер");
+                await Shot("dawn-interior");
+                Click("Находки");
+                await Shot("dawn-finds");
+                Click("Дом");Click("Комната");Click("Игрушки");
+                await Shot("dawn-toys");
+                Click("Убрать игрушку");
+                if (fox.RoomToy!=0) throw new Exception("Toy removal");
+                Click("Мяч");
+                if (fox.RoomToy!=1) throw new Exception("Toy placement");
+                Click("Стиль");Click("Убрать");
+                if(fox.HasBed)throw new Exception("Bed not removed");
+                await Shot("dawn-floor");
+                Click("Поставить");Click("Готово");
+                foreach (int grid in new[]{16,32,64})
+                {
+                    fox.TextureSize=grid;
+                    fox.HasBed=false;
+                    var plan=fox.FloorPlan;
+                    var bare=Den(fox).Source as BitmapSource;
+                    fox.FloorPlan=[35,122,189,122,112,135];
+                    var shifted=Den(fox).Source as BitmapSource;
+                    byte[] PixelsOf(BitmapSource b)
+                    {
+                        var bytes=new byte[b.PixelWidth*b.PixelHeight*4];
+                        b.CopyPixels(bytes,b.PixelWidth*4,0);
+                        return bytes;
+                    }
+                    if (fox.AnchorY(2)!=270 || !PixelsOf(bare!).SequenceEqual(PixelsOf(shifted!)))
+                        throw new Exception("Detached shadow left on floor");
+                    fox.FloorPlan=plan;
+                    fox.HasBed=true;
+                    FoxHouse();
+                    var layer=Elements<Image>(popup!).First(img=>img.Width==448);
+                    var lit=PixelsOf((BitmapSource)layer.Source);
+                    Click("Камин");
+                    if (!fox.FireOff || lit.SequenceEqual(PixelsOf((BitmapSource)layer.Source)))
+                        throw new Exception("Fire light did not switch off");
+                    Click("Камин");
+                    if (fox.FireOff || !lit.SequenceEqual(PixelsOf((BitmapSource)layer.Source)))
+                        throw new Exception("Fire light did not return");
+                }
+                fox.TextureSize=32;
+                cfg.Sky="Ночь";
                 fox.WindowStyleId=3;
                 fox.Hat=5;
                 Go(0);
@@ -508,7 +592,7 @@ public partial class MainWindow
                     }
                 }
                 Click("Назад");
-                foreach(int resolution in new[]{32,16})
+                foreach(int resolution in new[]{64,32,16})
                 {
                     fox.TextureSize=resolution;
                     fox.PlaceFurniture(false,0);
@@ -570,6 +654,9 @@ public partial class MainWindow
                             cfg.Sky=i%2==0?"Закат":"День";
                             cfg.Season=i%2==0?"Осень":"Лето";
                         }
+                        fox.HasBed=i%2==0;
+                        fox.RoomToy=i+1;
+                        if(i==1 || i==4)cfg.Sky="Рассвет";
                         var room=RoomView(fox,false);
                         foreach(var img in Elements<Image>(room))
                             if(img.Source is BitmapSource bmp && (img.Width*resolution!=64*bmp.PixelWidth || img.Height*resolution!=64*bmp.PixelHeight))
@@ -580,16 +667,17 @@ public partial class MainWindow
                     gallery.Arrange(new Rect(0,0,896,912));
                     var encoder=new PngBitmapEncoder();
                     encoder.Frames.Add(BitmapFrame.Create(FoxPicture(gallery)));
-                    using var stream=File.Create(Path.Combine(output,resolution==16?"rooms-16.png":"rooms-art.png"));
+                    using var stream=File.Create(Path.Combine(output,"rooms-"+resolution+".png"));
                     encoder.Save(stream);
                 }
             }
-            if(Environment.GetCommandLineArgs().Contains("--fox160") || Environment.GetCommandLineArgs().Contains("--fox-vanilla"))
+            if(Environment.GetCommandLineArgs().Any(arg=>arg is "--fox160" or "--fox-vanilla" or "--fox-detail"))
             {
                 cfg=new Pref{Folder=Path.Combine(output,"qa160"),Nickname="QA",Theme=1,Lite=true,Season="Зима"};
                 var fox=cfg.Fox;
                 fox.Name="Рыжая";
                 if(Environment.GetCommandLineArgs().Contains("--fox-vanilla"))fox.TextureSize=16;
+                if(Environment.GetCommandLineArgs().Contains("--fox-detail"))fox.TextureSize=64;
                 void CheckPanel()
                 {
                     Root.UpdateLayout();
@@ -604,6 +692,12 @@ public partial class MainWindow
                 foreach(bool carved in new[]{true,false})
                 {
                     cfg.Theme=index;cfg.Carved=carved;Palette();Go(0);FoxHouse();CheckPanel();
+                    foreach(string tab in new[]{"Облик","Интерьер","Находки","Дом"}){Click(tab);CheckPanel();}
+                    Click("Комната");CheckPanel();Click("Игрушки");CheckPanel();Click("Готово");
+                    foreach(string section in new[]{"Гардероб","Забота","Книга находок","Достижения","Экспедиции","Фото и звук"})
+                    {
+                        Click(section);CheckPanel();FoxHouse();
+                    }
                     Click("Мини-игры");CheckPanel();
                     if(carved&&index==1)await Shot("games160");
                     Click("Рыбалка");CheckPanel();Click("Мини-игры");

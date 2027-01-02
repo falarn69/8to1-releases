@@ -189,7 +189,9 @@ public partial class MainWindow
                 bool owned=i<4||f.HasFind(i+36);
                 string title=i<4?coats[i]:FoxFindName(i+36);
                 var card=new StackPanel();
-                var art=Sharp(new CroppedBitmap(Camp.Portrait(new FoxSave{Coat=i}),new Int32Rect(0,12,80,56)),80);
+                var portrait=FoxPose(new FoxSave{Coat=i});
+                var crop=VanillaArt ? new Int32Rect(0,6,40,28) : new Int32Rect(0,12,80,56);
+                var art=Sharp(new CroppedBitmap(portrait,crop),80);
                 art.Height=56;
                 card.Children.Add(art);
                 var label=Text(title,16,f.Coat==i?onAccent:ink);

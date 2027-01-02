@@ -25,7 +25,7 @@ internal static partial class Camp
         const uint ink=0x251A30, gold=0xFFC554;
         uint sand=Pixels.Mix(cream,shade,.33);
         int wear=fox.ExtraWear;
-        p.Oval(20,31,16,1,0x382334);
+        p.Contact(20,31,16,1);
         p.Sprite(7,16,"#solcw",[ink,shade,coat,light,cream,sand],
             "          ########",
             "        ##lllllloo##",
@@ -70,7 +70,11 @@ internal static partial class Camp
         void R(int x,int dy,int w,int h,uint color)=>p.Rect(x,y+dy,w,h,color);
         if(fox.Hat==2 || (wear&8)!=0){
             R(7,15,12,3,ink);R(8,16,10,1,fox.Hat==2?0x50D6CBu:0xDF4551u);
-            if(fox.Hat==2){R(16,16,3,4,0x288B9C);R(17,19,4,1,0x5EE2CC);}
+            if(fox.Hat==2){
+                R(8,16,9,3,ink);R(9,17,7,1,0x50D6CB);
+                R(15,16,4,5,ink);R(16,16,2,4,0x288B9C);
+                R(16,19,2,1,0x95E3CC);R(17,20,1,2,0x288B9C);
+            }
             if((wear&8)!=0){R(11,17,4,3,ink);R(12,17,2,2,gold);}
         }
         // Mirrored cheeks keep the expression readable at one pixel per highlight.

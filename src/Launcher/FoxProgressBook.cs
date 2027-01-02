@@ -124,13 +124,14 @@ public partial class MainWindow
 
     Image FoxFindArt(int id, int size = 48, bool silhouette = false)
     {
+        if (!VanillaArt && FoxAccessories.Contains(id)) return Sharp(FoxAccessories.Icon(id,cfg.Fox.TextureSize,silhouette),size);
         if (!VanillaArt && !silhouette && size==64)
         {
             if (id<20 && LargeDecor(id)) return ItemArt(id,64);
             if (id is >=20 and <=25 or 27) return DigFind(id,64);
         }
         var pixels = new Pixels(16, 16);
-        if (VanillaArt)
+        if (VanillaArt || id is >=32 and <=43 or >=50 and <=55)
         {
             VanillaIcons.Find(id).Stamp(pixels, 0, 0, 1);
         }

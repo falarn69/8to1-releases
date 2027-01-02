@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     bool AnimateWorld => !cfg.Lite && !inspect && !running;
     string sceneKey = "";
-    string Phase => cfg.Sky == "Авто" ? DateTime.Now.Hour switch { < 6 or >= 22 => "Ночь", < 9 or >= 17 => "Закат", _ => "День" } : cfg.Sky;
+    string Phase => cfg.Sky == "Авто" ? DateTime.Now.Hour switch { < 6 or >= 22 => "Ночь", < 9 => "Рассвет", >= 17 => "Закат", _ => "День" } : cfg.Sky;
     string Season => cfg.Season == "Авто" ? DateTime.Now.Month switch { 12 or <= 2 => "Зима", <= 5 => "Весна", <= 8 => "Лето", _ => "Осень" } : cfg.Season;
     string CurrentScene => Phase + cfg.Weather + Season + running;
     void SkyDecor(){
@@ -63,7 +63,7 @@ public partial class MainWindow
                 buttons.Children.Add(Gap(ActionButton(v, () => { set(v); Save(); Go(current); WorldOptions(); }, v == value), 0, 0, 9));
             d.Children.Add(Gap(buttons, 0, 0, 0, 12));
         }
-        Picker("Время суток  /  Авто по часам компьютера", ["Авто", "День", "Закат", "Ночь"], cfg.Sky, v => cfg.Sky = v);
+        Picker("Время суток  /  Авто по часам компьютера", ["Авто", "Рассвет", "День", "Закат", "Ночь"], cfg.Sky, v => cfg.Sky = v);
         Picker("Погода в меню", ["Ясно", "Дождь", "Снег", "Гроза"], cfg.Weather, v => cfg.Weather = v);
         Picker("Эффекты неба", ["Нет","Сияние","Звездопад","Оба"], cfg.SkyEffect, v => cfg.SkyEffect = v);
         Picker("Время года", ["Авто", "Весна", "Лето", "Осень", "Зима"], cfg.Season, v => cfg.Season = v);

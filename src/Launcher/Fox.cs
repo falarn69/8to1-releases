@@ -50,6 +50,7 @@ public partial class MainWindow
     static bool LargeDecor(int id)=>id is >=0 and <=3 or >=7 and <=15 or 20 or 21;
     Image ItemArt(int id,int size=48){
         if (VanillaArt) return Sharp(VanillaIcons.Item(id).Image(), size);
+        if (FoxAccessories.Contains(id)) return Sharp(FoxAccessories.Icon(id,cfg.Fox.TextureSize), size);
         if (size==64 && LargeDecor(id))
         {
             var detail=new Pixels(32,32);
@@ -238,7 +239,7 @@ public partial class MainWindow
                 var row=Line();shelf.Children.Add(row);
                 for(int j=0;j<coats.Length;j++){
                     int k=j;
-                    var pick=ButtonFor(Sharp(Camp.Portrait(new FoxSave{Coat=k}),80),()=>{f.Coat=k;message="Окрас   /   "+coats[k];Save();Draw();},coats[j],f.Coat==j?accent:surface);
+                    var pick=ButtonFor(Sharp(FoxPose(new FoxSave{Coat=k}),80),()=>{f.Coat=k;message="Окрас   /   "+coats[k];Save();Draw();},coats[j],f.Coat==j?accent:surface);
                     pick.Width=126;pick.Height=84;pick.ToolTip=coats[j];row.Children.Add(Gap(pick,0,0,j==coats.Length-1?0:8));
                 }
             }

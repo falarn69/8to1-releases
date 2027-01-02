@@ -8,13 +8,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/falarn69/8to1-releases/releases/download/v0.16.1/8to1-Setup-0.16.1-x64.msi"><img src="docs/images/download.png" width="324" alt="Скачать 8to1 для Windows"></a><br>
-  <strong>0.16.1 Beta</strong> · Windows 10 и 11 · x64 · MSI · 60 МБ
+  <a href="https://github.com/falarn69/8to1-releases/releases/download/v0.16.2/8to1-Setup-0.16.2-x64.msi"><img src="docs/images/download.png" width="324" alt="Скачать 8to1 для Windows"></a><br>
+  <strong>0.16.2 Beta</strong> · Windows 10 и 11 · x64 · MSI · 60 МБ
 </p>
 
 <p align="center">
   <a href="https://github.com/falarn69/8to1-releases/releases">Все выпуски</a> ·
-  <a href="https://github.com/falarn69/8to1-releases/releases/download/v0.16.1/SHA256SUMS.txt">SHA-256</a> ·
+  <a href="https://github.com/falarn69/8to1-releases/releases/download/v0.16.2/SHA256SUMS.txt">SHA-256</a> ·
   <a href="docs/guide.md">Руководство</a> ·
   <a href="https://github.com/falarn69/8to1-releases/issues/new/choose">Обратная связь</a> ·
   <a href="https://github.com/falarn69/8to1-releases/discussions">Обсуждения</a>
@@ -24,7 +24,7 @@
 
 ## Первая сборка
 
-1. Скачай [установщик для Windows](https://github.com/falarn69/8to1-releases/releases/download/v0.16.1/8to1-Setup-0.16.1-x64.msi) и запусти его. Если обновляешься, сначала закрой игру и лаунчер. Компоненты .NET уже в комплекте.
+1. Скачай [установщик для Windows](https://github.com/falarn69/8to1-releases/releases/download/v0.16.2/8to1-Setup-0.16.2-x64.msi) и запусти его. Если обновляешься, сначала закрой игру и лаунчер. Компоненты .NET уже в комплекте.
 2. Открой **Мои сборки → Создать сборку**. Выбери версию Minecraft и загрузчик. Можно начать с Vanilla или выбрать Fabric, Forge либо NeoForge.
 3. Открой сборку, нажми **Моды → + Добавить** и выбери моды в каталоге. Вернись в сборку, скачай выбранные файлы и нажми **Играть**.
 

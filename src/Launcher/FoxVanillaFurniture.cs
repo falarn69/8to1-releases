@@ -10,7 +10,7 @@ public partial class MainWindow
         const uint ink=0x21182D,shade=0x613448,wood=0xAA563D,oak=0xE08A48,
             gold=0xFFCA68,sun=0xFFF4AE,sea=0x72FFE1,blue=0x27659A;
         void R(int x,int y,int w,int h,uint color)=>p.Rect(x,y,w,h,color);
-        R(1,24,25,2,0x382334);
+        p.Contact(13,24,item is 5 or 8 or 9 ? 9 : 13,2);
         void Stand(){
             R(11,14,5,10,ink);R(12,15,3,7,wood);R(12,16,1,6,gold);
             R(8,21,11,3,ink);R(6,23,15,2,ink);R(8,23,11,1,oak);R(10,22,7,1,gold);

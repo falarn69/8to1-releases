@@ -59,14 +59,14 @@ internal sealed partial class Pixels(int width, int height)
 
 internal static class Landscape
 {
-    static readonly Dictionary<(bool,bool,string),BitmapSource> Cache=new();
-    public static BitmapSource Get(bool night,bool day,string season)
+    static readonly Dictionary<(bool,bool,string,bool),BitmapSource> Cache=new();
+    public static BitmapSource Get(bool night,bool day,string season,bool dawn=false)
     {
-        var key=(night,day,season);
-        if(!Cache.TryGetValue(key,out var result))Cache[key]=result=Draw(night,!night&&day,season);
+        var key=(night,day,season,dawn);
+        if(!Cache.TryGetValue(key,out var result))Cache[key]=result=Draw(night,!night&&day,season,dawn);
         return result;
     }
-    static BitmapSource Draw(bool night, bool noon, string season)
+    static BitmapSource Draw(bool night, bool noon, string season, bool dawn)
     {
         const int W = 384, H = 216;
         var p = new Pixels(W, H);
@@ -74,14 +74,14 @@ internal static class Landscape
         int R(int a, int b) => random.Next(a, b);
         void Box(int x, int y, int w, int h, uint c) => p.Rect(x, y, w, h, c);
         uint Tone(uint day, uint dusk) => night ? dusk : day;
-        uint[] sky = noon ? [0x197ac4, 0x52b9eb, 0x94dff6, 0xc0e9fa, 0xfbf9da] : night ? [0x080f28, 0x1d3466, 0x266391, 0x579ab5, 0xa0e4e6] :
+        uint[] sky = dawn ? [0x434579, 0x847EB7, 0xED9EAB, 0xFFCA8D, 0xFFEDB6] : noon ? [0x197ac4, 0x52b9eb, 0x94dff6, 0xc0e9fa, 0xfbf9da] : night ? [0x080f28, 0x1d3466, 0x266391, 0x579ab5, 0xa0e4e6] :
             [0x161a3e, 0x4f4881, 0xc16487, 0xff945d, 0xffdf8b];
         for (int y = 0; y < 130; y++)
         {
             int i = Math.Min(3, y / 30);
             Box(0, y, W, 1, Pixels.Mix(sky[i], sky[i + 1], (y - 30 * i) / 30.0));
         }
-        for (int i = 0; !noon && i < 165; i++)
+        for (int i = 0; !noon && i < (dawn ? 24 : 165); i++)
         {
             int x = R(0, W), y = R(0, 72);
             uint c = Pixels.Mix(sky[Math.Min(3, y / 30)], 0xfff8d7, random.NextDouble() * .72);
@@ -93,14 +93,14 @@ internal static class Landscape
                 Box(x, y, 1, 1, 0xffffff);
             }
         }
-        int sun = 247, level = noon ? 52 : night ? 62 : 86, radius = noon ? 17 : night ? 18 : 29;
+        int sun = dawn ? 232 : 247, level = dawn ? 94 : noon ? 52 : night ? 62 : 86, radius = dawn ? 19 : noon ? 17 : night ? 18 : 29;
         p.Glow(sun, level, 95, noon ? 0xfffeeau : Tone(0xff9b54, 0x7be6ff), .68);
         for (int y = -radius; y <= radius; y++)
         {
             int w = (int)Math.Sqrt(radius * radius - y * y);
-            if (!night && !noon && y > 5 && (y % 6 == 0 || y == 19))
+            if (!night && !noon && !dawn && y > 5 && (y % 6 == 0 || y == 19))
                 continue;
-            Box(sun - w, level + y, 2 * w + 1, 1, noon ? 0xfffeeau : night ? 0xc6f5ff : Pixels.Mix(0xfffee1, 0xffb949, (y + 8) / 35.0));
+            Box(sun - w, level + y, 2 * w + 1, 1, dawn ? 0xFFF9C9u : noon ? 0xfffeeau : night ? 0xc6f5ff : Pixels.Mix(0xfffee1, 0xffb949, (y + 8) / 35.0));
         }
         if (night)
         {
@@ -112,7 +112,12 @@ internal static class Landscape
         void Cloud(int x, int y, int length)
         {
             uint color = Tone(0xb76688, 0x254979), light = Tone(0xffab78, 0x4178a3);
-            if (noon)
+            if (dawn)
+            {
+                color = 0xCE8CA9;
+                light = 0xFFE5AB;
+            }
+            else if (noon)
             {
                 color = 0xf2ffff;
                 light = 0xb3d6fc;
@@ -133,7 +138,12 @@ internal static class Landscape
         Cloud(264, 83, 56);
         void Ridge(int[] peaks, uint shadow, uint sunlit, int layer)
         {
-            if (noon)
+            if (dawn)
+            {
+                shadow = new uint[] { 0xAD7D99, 0x746597, 0x433F72 }[layer];
+                sunlit = new uint[] { 0xFFD59C, 0xE29990, 0x906C91 }[layer];
+            }
+            else if (noon)
             {
                 shadow = new uint[] { 0x74a7c7, 0x477f9f, 0x256473 }[layer];
                 sunlit = new uint[] { 0xd5edf1, 0x8bc2cd, 0x407d84 }[layer];
@@ -164,7 +174,7 @@ internal static class Landscape
         // Lake, reflected sky and broken highlights.
         for (int y = 126; y < 196; y++)
         {
-            var col = Pixels.Mix(noon ? 0x58c4ddu : Tone(0xe48b84, 0x4f90ad), noon ? 0x295a87u : Tone(0x242041, 0x142447), (y - 126) / 42.0);
+            var col = Pixels.Mix(dawn ? 0xF5AE9Bu : noon ? 0x58c4ddu : Tone(0xe48b84, 0x4f90ad), dawn ? 0x4E538Au : noon ? 0x295a87u : Tone(0x242041, 0x142447), (y - 126) / 42.0);
             Box(0, y, W, 1, col);
             for (int j = 0; j < 24; j++)
             {

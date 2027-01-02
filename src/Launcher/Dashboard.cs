@@ -23,7 +23,7 @@ public partial class MainWindow
     void Home()
     {
         sceneKey = CurrentScene;
-        var view = new Image { Source = Landscape.Get(Phase == "Ночь", Phase == "День", Season), Stretch = Stretch.Fill };
+        var view = new Image { Source = Landscape.Get(Phase == "Ночь", Phase == "День", Season, Phase == "Рассвет"), Stretch = Stretch.Fill };
         RenderOptions.SetBitmapScalingMode(view, BitmapScalingMode.NearestNeighbor);
         Page.Children.Add(view);
         SkyDecor();
@@ -177,7 +177,7 @@ public partial class MainWindow
             {
                 var star = new Border { Width = 3, Height = 3, Background = C("FFF2BD") };
                 Canvas.SetLeft(star, rng.Next(151, 372) * 3);
-                Canvas.SetTop(star, (i < 22 && (Phase != "День") ? rng.Next(10, 52) : rng.Next(136, 181)) * 3);
+                Canvas.SetTop(star, (i < 22 && (Phase is "Ночь" or "Закат") ? rng.Next(10, 52) : rng.Next(136, 181)) * 3);
                 sky.Children.Add(star);
                 star.BeginAnimation(OpacityProperty, new DoubleAnimation(.02, .85, TimeSpan.FromSeconds(.67 + rng.NextDouble() * 1.8))
                 {

@@ -156,7 +156,21 @@ public partial class MainWindow
                     12 or (>=20 and <=25) or 27 => DigFind(entry.Icon,80),
                     _ => FoxFindArt(Math.Clamp(entry.Icon,0,FoxSave.TotalFinds-1),32)
                 };
-                Canvas.SetTop(item,162-item.Height);Canvas.SetLeft(item,294-item.Width/2);scene.Children.Add(item);
+                var shadow = new Pixels(24,5);
+                shadow.Contact(12,2,11,2);
+                var contact=Sharp(shadow.Image(),48);
+                contact.Height=10;
+                Canvas.SetLeft(contact,270);
+                Canvas.SetTop(contact,168);
+                scene.Children.Add(contact);
+                var source=(BitmapSource)item.Source;
+                var rgba=new uint[source.PixelWidth*source.PixelHeight];
+                source.CopyPixels(rgba,4*source.PixelWidth,0);
+                int last=Array.FindLastIndex(rgba,c => (c >> 24) > 160);
+                int baseline=last/source.PixelWidth+1;
+                Canvas.SetTop(item,172-baseline*item.Height/source.PixelHeight);
+                Canvas.SetLeft(item,294-item.Width/2);
+                scene.Children.Add(item);
                 page.Children.Add(scene);
             }
             page.Children.Add(Gap(Explain(entry.Title,ink),0,12));

@@ -32,6 +32,7 @@ public partial class MainWindow
         R(31,5,50,36,ink);
         VanillaWindow(p,f);
         void Shelf(int x,int y,int w){
+            p.Contact(x+w/2,y+3,w/2,2);
             R(x,y,w,4,ink);R(x+1,y+1,w-2,2,wood);R(x+1,y+1,w-2,1,oak);
             R(x+2,y+4,2,1,beam);R(x+w-4,y+4,2,1,beam);
         }
@@ -41,12 +42,16 @@ public partial class MainWindow
             R(20,57,72,14,ink);R(21,58,70,12,0xA9344A);R(23,59,66,10,0xF9A85B);
             R(24,60,64,8,0x803047);
             for(int x=22;x<91;x+=4)R(x,71,2,1,gold);
-            foreach(int x in new[]{29,82})
-                for(int y=-2;y<=2;y++)R(x-2+Math.Abs(y),64+y,5-2*Math.Abs(y),1,gold);
+            foreach(int x in new[]{25,86})
+            {
+                R(x-1,64,3,1,gold);
+                R(x,63,1,3,gold);
+            }
         }
         int bedX=f.AnchorX(2)/4,bedY=f.AnchorY(2)/4;
-        p.Oval(bedX,bedY+4,17,2,0x392136);
+        LightRoom(p,f);
         if(f.HasBed){
+            p.Contact(bedX,bedY+4,18,3);
             p.Oval(bedX,bedY,18,6,ink);p.Oval(bedX,bedY,16,5,0xB93C48);
             p.Oval(bedX,bedY-1,16,4,0xFF9562);p.Oval(bedX,bedY-1,14,3,0x812D3F);
             R(bedX-2,bedY+3,4,3,ink);R(bedX-1,bedY+3,2,2,gold);
@@ -70,37 +75,46 @@ public partial class MainWindow
         if (Own(10)) VanillaIcons.Shelf(10).Stamp(p,31,31,1);
         if(Own(11))p.Sprite(6,11,"#gpw",[ink,0x68AE67,0xEF6D51,0xFFDD91],
             "########","#wwwggg#","#ggwwwg#","#gggpww#","#wwwwww#","########");
-        if (Own(12)) VanillaIcons.Find(12).Stamp(p,2,60,1);
-        if (Own(13)) VanillaIcons.Shelf(13).Stamp(p,19,64,1);
-        if (Own(14)) VanillaIcons.Find(14).Stamp(p,93,60,1);
-        if(Own(15))VanillaIcons.Find(15).Stamp(p,61,7,1);
+        if (Own(12)) { p.Contact(10,73,8,1); VanillaIcons.Find(12).Stamp(p,2,60,1); }
+        if (Own(13)) { p.Contact(24,72,4,1); VanillaIcons.Shelf(13).Stamp(p,19,64,1); }
+        if (Own(14)) { p.Contact(101,73,8,1); VanillaIcons.Find(14).Stamp(p,93,60,1); }
+        if (Own(15))
+        {
+            R(69,6,1,4,0xCC8455);
+            VanillaIcons.Find(15).Stamp(p,61,7,1);
+        }
         int seasonal=DateTime.Today.Month==10?31:Season switch{"Весна"=>26,"Лето"=>27,"Осень"=>28,_=>29};
         VanillaIcons.Shelf(seasonal).Stamp(p,54,seasonal==29?31:32,1);
-        if(f.RoomToy>0)VanillaIcons.Find(f.RoomToy+49).Stamp(p,bedX>75?bedX-25:bedX+12,Math.Min(59,bedY+1),1);
         R(0,0,1,76,ink);R(111,0,1,76,ink);R(0,75,112,1,ink);
         return FoxScene(p.Image());
     }
 
     void VanillaWindow(Pixels p,FoxSave f)
     {
-        bool night=Phase=="Ночь",dusk=Phase=="Закат",wet=cfg.Weather is "Гроза" or "Дождь";
-        uint top=wet?0x344263u:night?0x182451u:dusk?0x83568Bu:0x388ED0u;
-        uint horizon=wet?0x8293AAu:night?0x9775BDu:dusk?0xFFB66Eu:0xFFEAC1u;
+        bool night=Phase=="Ночь",dusk=Phase=="Закат",dawn=Phase=="Рассвет",wet=cfg.Weather is "Гроза" or "Дождь";
+        uint top=wet?0x344263u:dawn?0x7169AAu:night?0x182451u:dusk?0x83568Bu:0x388ED0u;
+        uint horizon=wet?0x8293AAu:dawn?0xFFCE94u:night?0x9775BDu:dusk?0xFFB66Eu:0xFFEAC1u;
         var view=new Pixels(46,33);
-        for(int y=0;y<33;y++)view.Rect(0,y,46,1,Pixels.Mix(top,horizon,y/22d));
+        for(int y=0;y<33;y++)view.Rect(0,y,46,1,Pixels.Mix(top,horizon,y/(dawn?16d:22d)));
+        if (dawn && !wet)
+        {
+            view.Rect(4,8,6,1,0xFFC2AA);
+            view.Rect(19,10,9,1,0xFFDCB8);
+            view.Glow(13,14,10,0xFF995A,.54);
+        }
         if(night)foreach(var (x,y) in new[]{(5,7),(9,3),(18,9),(24,4),(30,12),(37,6),(40,9),(3,13)})
             view.Rect(x,y,1,1,0xFFF0C9);
         if (!wet)
         {
             uint disc = night ? 0xD6FBFFu : 0xFFF1A4u;
-            view.Sprite(9,dusk?10:5,"w",[disc],
+            view.Sprite(9,dawn||dusk?10:5,"w",[disc],
                 "  wwww", " wwwwww", "wwwwwwww", "wwwwwwww",
                 "wwwwwwww", "wwwwwwww", " wwwwww", "  wwww");
         }
-        uint rock=night?0x474471u:0x596993u;
+        uint rock=dawn?0x796389u:night?0x474471u:0x596993u;
         view.Shape(rock,(0,17),(8,23),(19,12),(29,21),(38,14),(46,21),(46,33),(0,33));
-        view.Shape(0x8687B8,(8,23),(19,12),(16,21),(11,24));
-        view.Shape(0xE4ECFF,(12,19),(19,12),(26,19),(20,16),(19,18),(17,16));
+        view.Shape(dawn?0xE59B92u:0x8687B8u,(8,23),(19,12),(16,21),(11,24));
+        view.Shape(dawn?0xFFE2BEu:0xE4ECFFu,(12,19),(19,12),(26,19),(20,16),(19,18),(17,16));
         view.Shape(0xCDD3F4,(33,18),(38,14),(43,18),(38,16));
         uint pine=night?0x202B4Cu:Season=="Осень"?0x9E4744u:0x205361u;
         view.Rect(0,28,46,5,pine);

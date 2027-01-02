@@ -27,7 +27,7 @@ body:
     attributes:
       label: Версии лаунчера и Windows
       description: Версия лаунчера указана в «Настройки → О 8to1».
-      placeholder: 8to1 0.16.1, Windows 11
+      placeholder: 8to1 0.16.2, Windows 11
   - type: input
     id: minecraft
     attributes:

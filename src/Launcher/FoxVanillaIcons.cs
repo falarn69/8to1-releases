@@ -30,6 +30,18 @@ internal static class VanillaIcons
 
     public static Pixels Shelf(int id) => shelf[id];
 
+    static readonly Pixels[] floorToys =
+    [
+        Outline(["  wwcc", " wwwccc", "wwpctttt", "ypppttta", "prrrryya", "prrrrggg", " rrrhgo", "  hhgo"], 10),
+        Outline(["   g", "   g", " uuuuu", "ccccccc", " svvvs", "  mmm", "   o"], 10),
+        Outline(["  rr", "  o", "  ow", " woww", "yyoyyy", "gggggggg", " oooooo"], 10),
+        Outline([" w   w", " wp pw", " wwwww", "wwwwwyy", "wiwwiwy", " wwpyy", "  rrr"], 10),
+        Outline(["   y", "  gyw", " ggyww", "cccyccc", " ttyCC", "  tyC", "   o", "  prp"], 10),
+        Outline(["   y", "  wyy", "wwyyygg", " yyygg", "  yyg", " yg gg", " g   g"], 10)
+    ];
+
+    public static Pixels Toy(int number) => floorToys[number-1];
+
     public static Pixels SmallChest() => Outline([
         " yyyyyyyyy", "goooooooood", "dddddwddddd", "goooocooood",
         "goooooooood", "ggggggggggo"], 13);
@@ -245,10 +257,10 @@ internal static class VanillaIcons
                 "gCCaallCCClg", "gCCCalCCCCag", "gCCCClaCCaag", "gCCCCaaCCCag",
                 " gsCCaCCssg", "  ggssssgg", "    gggg", "     od",
                 "   gggggg", "  dddddddd"],
-            50 => [ // Ball
-                "    pppp", "  pprrrrrr", " prpwrrrrrh", " prwrrrrrrh",
-                "prrrrrrrrrrh", "wwwwwwwwwwyy", "wwwwwwwwwwyy", "rrrrrrrrrrrh",
-                " rrrrrrrrrh", " rrrrrrrrrh", "  hhhhhhhh", "    hhhh"],
+            50 => [ // Stitched beach ball, with a curved cream stripe
+                "    wccc", "  wwwccccc", " wwwwccccct", " wwppwccctt",
+                "wwppppwctttt", "yppprrpwttta", "yprrrrrpyyaa", "prrrrrrrgyyg",
+                " prrrrrrggg", " rrrrrrhggg", "  rrhhhgoo", "    hhoo"],
             51 => [ // Top
                 "     yg", "     yg", "     go", "  uuuuuuuu",
                 " uvvvvvvvvm", "ccccccccccct", " svvvvvvvvs", "  mmmmmmmm",
